@@ -764,7 +764,6 @@ module gamod_driver
         
         gaoptions%vesselmode            = goatoptions%vesselmode 
         gaoptions%slab                  = goatoptions%slab
-        gaoptions%debug                 = goatoptions%debug 
         gaoptions%facelabelmappingGG    = goatoptions%facelabelmappingGG
         gaoptions%facelabelmappingGA    = goatoptions%facelabelmappingGA
         gaoptions%facelabelmappingGD    = goatoptions%facelabelmappingGD 

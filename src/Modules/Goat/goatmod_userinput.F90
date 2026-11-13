@@ -44,7 +44,6 @@ module goatmod_userinput
         ! fields are present:
 
         ! General fields:
-        ! - debug: general debug plots on the goat level
         ! - meth: goat running method. Currently, only 'GG' is fully supported.
         ! GD and GA are also available, yet not fully supported.
         ! - gridreadtype: type of grid input file to read. Can be 
@@ -104,7 +103,6 @@ module goatmod_userinput
         
 
         ! General
-        logical                     :: debug     
         character(:), allocatable   :: meth 
         character(:), allocatable   :: magneticfieldreadtype
         character(:), allocatable   :: filepath
@@ -121,15 +119,15 @@ module goatmod_userinput
 
         ! Output options
         logical                     :: write_final 
-        logical                     :: write_traduitb2us
-        logical                     :: write_b2agdat
-        logical                     :: write_OMPdata
+        logical                     :: write_traduitb2us ! unused 
+        logical                     :: write_b2agdat ! unused and to be deleted
+        logical                     :: write_OMPdata ! to be deleted
         logical                     :: write_topologicaldata
 
-        ! Case identification options
-        logical                     :: vesselmode 
-        logical                     :: slab 
-        logical                     :: artificial_slab
+        ! Case identification options 
+        logical                     :: vesselmode ! move to GA? 
+        logical                     :: slab ! move to GA?
+        logical                     :: artificial_slab ! move to GA? 
 
         ! Face label mappings
         integer(I8), allocatable    :: facelabelmappingGG(:)
@@ -140,13 +138,13 @@ module goatmod_userinput
  
 
         ! Structure options
-        integer(I8), allocatable    :: TP(:)
+        integer(I8), allocatable    :: TP(:) ! to be replaced by structures and IDs if for GD - and to be moved to GD options 
         integer(I8), allocatable    :: TPind(:) 
         integer(I8), allocatable    :: exclude(:)
 
         ! OMP and IMP
         real(R8), allocatable       :: OMP_r(:), OMP_z(:), IMP_r(:), &
-            IMP_z(:)        
+            IMP_z(:)  ! to be kept, but maybe move to GA? 
 
     contains
 
@@ -166,6 +164,7 @@ module goatmod_userinput
         ! of GOAT. The following fields are present: 
 
         ! General adaptation options
+        ! - debug: general debugging plots
         ! - plt: enable general plotting
         ! - plt_qm: enable plotting quality metrics
         ! - meth: used method, can be 'simple' to adapt the grid based in 
@@ -332,6 +331,7 @@ module goatmod_userinput
         ! The rest of the options are carried over from goatoptions or are not changeable.
 
         ! General adaptation options
+        logical                     :: debug
         logical                     :: plt
         logical                     :: plt_qm
         character(:), allocatable   :: meth
@@ -459,7 +459,6 @@ module goatmod_userinput
         
         ! Caried over from goatoptions
         ! Case identification
-        logical                     :: debug        
         logical                     :: vesselmode
         logical                     :: slab
         logical                     :: readstate
@@ -520,10 +519,10 @@ module goatmod_userinput
         ! - facelabelsubto:     replacement labels
 
         ! General deformation options
-        character(:), allocatable   :: runtype 
-        character(:), allocatable   :: gridtype 
+        character(:), allocatable   :: runtype ! to be removed
+        character(:), allocatable   :: gridtype ! to be removed?
         character(:), allocatable   :: meth 
-        character(:), allocatable   :: filepath 
+        character(:), allocatable   :: filepath ! to be removed? 
 
         ! Files to read other options
         character(:), allocatable   :: designoptionsfile 
@@ -650,7 +649,7 @@ module goatmod_userinput
 
         real(R8)                        :: maxdist
         logical                         :: refine
-        integer(I8), allocatable        :: TP(:), TPind(:), exclude(:)
+        integer(I8), allocatable        :: TP(:), TPind(:), exclude(:) ! which ones are used now? The goat ones, or these?
 
         ! Vessel representation options
         character(:), allocatable       :: shapemeth 
@@ -891,7 +890,7 @@ module goatmod_userinput
         !                           not desired. Only has effect if 
         !                           boundary layers are applied of course)
 
-        ! Options for flux surface removal
+        ! Options for flux surface removal - to be deleted
         ! - removefluxsurfaces:     switch to remove or not
         ! - remfspsitol:            absolute tolerance for difference in 
         !                           flux value between flux surfaces 
@@ -900,14 +899,14 @@ module goatmod_userinput
         !                           difference (and inverse), if above/
         !                           below: removed
 
-        ! Options for boundary triangle removal
+        ! Options for boundary triangle removal - to be deleted
         ! - removenarrowboundarytriangles:  switch
         ! - rembndtùriacriterion:    criterion for removal, typically 
         !                           'angle' (if too small, remove triangle)
         ! - rmbndtriaminangle:      minimal angle [rad] (too small - removed)
         !                           input is in degrees!
         
-        ! Options for small face removal
+        ! Options for small face removal - to be deleted
         ! - removefaces             switch 
         ! - remfacescriterion       criterion to remove faces. Typically
         !                           'facelength_radial_bnd' to remove
@@ -1065,7 +1064,6 @@ module goatmod_userinput
         end if 
 
         ! General
-        options%debug           = .false. 
         options%meth            = 'GG'
         options%gdinputfilepath = './GOAToptions.dat'
 
@@ -1129,6 +1127,7 @@ module goatmod_userinput
         class(GAoptionsUDT)       :: options   
         
         ! General options
+        options%debug       = .false.
         options%plt         = .false.
         options%plt_qm      = .false.
         options%meth        = 'simple'
@@ -1667,8 +1666,6 @@ module goatmod_userinput
         ! Read options
         !=============
         ! General
-        field = 'goat.debug'
-        call ExtractOptionValueLogical0D(fid, field, options%debug)
         field = 'goat.meth'
         call ExtractOptionValueCharacter(fid, field, options%meth)
 
@@ -1830,6 +1827,10 @@ module goatmod_userinput
         
         ! Read options
         !=============
+        ! Debug
+        field = 'ga.debug'
+        call ExtractOptionValueLogical0D(fid, field, options%debug)
+
         ! General
         field = 'ga.plt'
         call ExtractOptionValueLogical0D(fid, field, options%plt)

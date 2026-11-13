@@ -64,10 +64,9 @@ module goatmod_userinput
         ! - writefilepath: path where to write output traduit file
 
         ! Output options
-        ! - write_final: write final output
-        ! - write_OMPdata: write OMP data in traduit file
+        ! - write_final: write final output in traduit.out.b2us format
         ! - write_topologicaldata:   write out X-, O-, and strike point
-        ! information, and other topological data. 
+        ! information, and other topological data in traduit.out.b2us (version number will be increased)
 
         ! Case identification options
         ! - vesselmode: set to true if the case is a vessel mode grid
@@ -117,7 +116,6 @@ module goatmod_userinput
 
         ! Output options
         logical                     :: write_final 
-        logical                     :: write_OMPdata ! to be deleted
         logical                     :: write_topologicaldata
 
         ! Case identification options 
@@ -1084,7 +1082,6 @@ module goatmod_userinput
             options%writefilepath       = 'traduit.out.b2us'
         end if 
         options%write_final         = .true. 
-        options%write_OMPdata       = .false. 
         options%write_topologicaldata = .false.
 
         ! Case identification options
@@ -1678,8 +1675,6 @@ module goatmod_userinput
         call ExtractOptionValueCharacter(fid, field, options%writefilepath)
         field = 'goat.write_final'
         call ExtractOptionValueLogical0D(fid, field, options%write_final)
-        field = 'goat.write_OMPdata'
-        call ExtractOptionValueLogical0D(fid, field, options%write_OMPdata)
         field = 'goat.write_topologicaldata'
         call ExtractOptionValueLogical0D(fid, field, options%write_topologicaldata)
 

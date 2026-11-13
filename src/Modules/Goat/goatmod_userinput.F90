@@ -65,8 +65,6 @@ module goatmod_userinput
 
         ! Output options
         ! - write_final: write final output
-        ! - write_traduitb2us: write unstructured traduit file
-        ! - write_b2agdat:  write final b2ag.dat file for use in b2ag
         ! - write_OMPdata: write OMP data in traduit file
         ! - write_topologicaldata:   write out X-, O-, and strike point
         ! information, and other topological data. 
@@ -119,8 +117,6 @@ module goatmod_userinput
 
         ! Output options
         logical                     :: write_final 
-        logical                     :: write_traduitb2us ! unused 
-        logical                     :: write_b2agdat ! unused and to be deleted
         logical                     :: write_OMPdata ! to be deleted
         logical                     :: write_topologicaldata
 
@@ -1088,8 +1084,6 @@ module goatmod_userinput
             options%writefilepath       = 'traduit.out.b2us'
         end if 
         options%write_final         = .true. 
-        options%write_traduitb2us   = .true.
-        options%write_b2agdat       = .true. 
         options%write_OMPdata       = .false. 
         options%write_topologicaldata = .false.
 
@@ -1684,10 +1678,6 @@ module goatmod_userinput
         call ExtractOptionValueCharacter(fid, field, options%writefilepath)
         field = 'goat.write_final'
         call ExtractOptionValueLogical0D(fid, field, options%write_final)
-        field = 'goat.write_traduitb2us'
-        call ExtractOptionValueLogical0D(fid, field, options%write_traduitb2us)
-        field = 'goat.write_b2agdat'
-        call ExtractOptionValueLogical0D(fid, field, options%write_b2agdat)
         field = 'goat.write_OMPdata'
         call ExtractOptionValueLogical0D(fid, field, options%write_OMPdata)
         field = 'goat.write_topologicaldata'

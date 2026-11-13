@@ -44,8 +44,8 @@ module goatmod_userinput
         ! fields are present:
 
         ! General fields:
-        ! - debug: general debug plots on the goat level
-        ! - meth: goat running method. Currently, only 'GD' is supported
+        ! - meth: goat running method. Currently, only 'GG' is fully supported.
+        ! GD and GA are also available, yet not fully supported.
         ! - gridreadtype: type of grid input file to read. Can be 
         ! 'traduitb2us' or b2fgmtry (also in unstructured variant)
         ! - magneticfieldreadtype: type of magnetic field input to read.
@@ -64,12 +64,9 @@ module goatmod_userinput
         ! - writefilepath: path where to write output traduit file
 
         ! Output options
-        ! - write_final: write final output
-        ! - write_traduitb2us: write unstructured traduit file
-        ! - write_b2agdat:  write final b2ag.dat file for use in b2ag
-        ! - write_OMPdata: write OMP data in traduit file
+        ! - write_final: write final output in traduit.out.b2us format
         ! - write_topologicaldata:   write out X-, O-, and strike point
-        ! information, and other topological data. 
+        ! information, and other topological data in traduit.out.b2us (version number will be increased)
 
         ! Case identification options
         ! - vesselmode: set to true if the case is a vessel mode grid
@@ -103,7 +100,6 @@ module goatmod_userinput
         
 
         ! General
-        logical                     :: debug     
         character(:), allocatable   :: meth 
         character(:), allocatable   :: magneticfieldreadtype
         character(:), allocatable   :: filepath
@@ -120,15 +116,12 @@ module goatmod_userinput
 
         ! Output options
         logical                     :: write_final 
-        logical                     :: write_traduitb2us
-        logical                     :: write_b2agdat
-        logical                     :: write_OMPdata
         logical                     :: write_topologicaldata
 
-        ! Case identification options
-        logical                     :: vesselmode 
-        logical                     :: slab 
-        logical                     :: artificial_slab
+        ! Case identification options 
+        logical                     :: vesselmode ! move to GA? 
+        logical                     :: slab ! move to GA?
+        logical                     :: artificial_slab ! move to GA? 
 
         ! Face label mappings
         integer(I8), allocatable    :: facelabelmappingGG(:)
@@ -139,13 +132,11 @@ module goatmod_userinput
  
 
         ! Structure options
-        integer(I8), allocatable    :: TP(:)
-        integer(I8), allocatable    :: TPind(:) 
         integer(I8), allocatable    :: exclude(:)
 
         ! OMP and IMP
         real(R8), allocatable       :: OMP_r(:), OMP_z(:), IMP_r(:), &
-            IMP_z(:)        
+            IMP_z(:)  
 
     contains
 
@@ -165,6 +156,7 @@ module goatmod_userinput
         ! of GOAT. The following fields are present: 
 
         ! General adaptation options
+        ! - debug: general debugging plots
         ! - plt: enable general plotting
         ! - plt_qm: enable plotting quality metrics
         ! - meth: used method, can be 'simple' to adapt the grid based in 
@@ -331,6 +323,7 @@ module goatmod_userinput
         ! The rest of the options are carried over from goatoptions or are not changeable.
 
         ! General adaptation options
+        logical                     :: debug
         logical                     :: plt
         logical                     :: plt_qm
         character(:), allocatable   :: meth
@@ -458,7 +451,6 @@ module goatmod_userinput
         
         ! Caried over from goatoptions
         ! Case identification
-        logical                     :: debug        
         logical                     :: vesselmode
         logical                     :: slab
         logical                     :: readstate
@@ -499,8 +491,6 @@ module goatmod_userinput
 
         ! - runtype: type of run for grid deformation. currently, only 
         ! 'optimize' is available, though may be extended in the future
-        ! - gridtype: only available options is plasma edge grid 
-        ! ('plasma')
         ! - meth: only supported option is 'KKT', though augmented 
         ! lagrangian is also available. Method to solve optimization 
         ! problem when using 'optimize' as runtype
@@ -520,7 +510,6 @@ module goatmod_userinput
 
         ! General deformation options
         character(:), allocatable   :: runtype 
-        character(:), allocatable   :: gridtype 
         character(:), allocatable   :: meth 
         character(:), allocatable   :: filepath 
 
@@ -545,15 +534,12 @@ module goatmod_userinput
 
         ! Structure containing options for grid manipulation (mainly
         ! reading and writing). The following fields are present:
-        ! - type:       the type of grid that is considered. Only
-        !                   'plasma' is currently available. 
         ! - readmeth:       the type of inputfile. Can be 'b2fgmtry' 
-        !                   or 'traduit'. Both are unstructured!
+        !                   or 'traduitb2us'. Both are unstructured!
         ! - filepath:       file path indicating where the grid file
         !                   data is stored
 
         ! Input filepaths and types
-        character(:), allocatable   :: type 
         character(:), allocatable   :: readmeth 
         character(:), allocatable   :: filepath 
 
@@ -649,7 +635,7 @@ module goatmod_userinput
 
         real(R8)                        :: maxdist
         logical                         :: refine
-        integer(I8), allocatable        :: TP(:), TPind(:), exclude(:)
+        integer(I8), allocatable        :: TP(:), TPind(:), exclude(:) ! which ones are used now? The goat ones, or these?
 
         ! Vessel representation options
         character(:), allocatable       :: shapemeth 
@@ -890,30 +876,6 @@ module goatmod_userinput
         !                           not desired. Only has effect if 
         !                           boundary layers are applied of course)
 
-        ! Options for flux surface removal
-        ! - removefluxsurfaces:     switch to remove or not
-        ! - remfspsitol:            absolute tolerance for difference in 
-        !                           flux value between flux surfaces 
-        !                           (if below, one is removed)
-        ! - remfspsirattol:         maximal ratio between flux surface 
-        !                           difference (and inverse), if above/
-        !                           below: removed
-
-        ! Options for boundary triangle removal
-        ! - removenarrowboundarytriangles:  switch
-        ! - rembndtùriacriterion:    criterion for removal, typically 
-        !                           'angle' (if too small, remove triangle)
-        ! - rmbndtriaminangle:      minimal angle [rad] (too small - removed)
-        !                           input is in degrees!
-        
-        ! Options for small face removal
-        ! - removefaces             switch 
-        ! - remfacescriterion       criterion to remove faces. Typically
-        !                           'facelength_radial_bnd' to remove
-        !                           too narrow radial faces at the 
-        !                           boundary 
-        ! - remfacesminlength       minimal length of these faces  [m] 
-
         ! Options for refinement
         ! - refmeth:                method for refinement. Can be 'no' 
         !                           (no additional refinement), 
@@ -995,8 +957,8 @@ module goatmod_userinput
         ! - dogriddiagnostics   run grid diagnostics. Will be time consuming!
 
         
-        logical                     :: removefluxsurfaces, &
-            removenarrowboundarytriangles, removefaces, refLBdoxp, &
+        logical                     :: &
+            refLBdoxp, &
             refLBdovessel, vdpdincludexp, coarsencontours, refBLdotarget, &
             refBLdovessel, readexistingrefdata, radrefBLdosp, radrefLBdosp, &
             extendtptubes, extendvesseltubes, refdlBLlengthbased, &
@@ -1013,8 +975,7 @@ module goatmod_userinput
             vdpddensityatinf, vdrdfieldwidth, vdrdfacelength, &
             vdrddecaylengthxp, vdrddensityatxp, vdrddensityatinf, &
             vdrddecaylengthsp, vdrddensityatsp, &
-            remfspsitol, remfspsirattol, rembndtriaminangle, &
-            remfacesminlength, refLBLmininf, refLBLmaxinf, refLBLminxp, &
+            refLBLmininf, refLBLmaxinf, refLBLminxp, &
             refLBLmaxxp, refLBdecaylengthxp, orthtracerstep, &
             radrefLBLmininf, radrefLBLmaxinf, radrefLBLminsp, &
             radrefLBLmaxsp, radrefLBdecaylengthsp, evtmaxvessellength
@@ -1024,7 +985,7 @@ module goatmod_userinput
             refBLdltarget, refBLdlvessel, radrefBLdlsp, vdrdx, vdrdy, &
             vdrdd, vdrdval, refBLdlstructure
         character(:), allocatable   :: vdptype, vdpdtype, vdrtype, &
-            vdrdtype, rembndtriacriterion, remfacescriterion, ggmethod, &
+            vdrdtype, ggmethod, &
             cellconstructionmethod, TMcellgriddingorder, refmeth, vdpplftype, &
             refdatafile, radrefmeth, reflengthtype, radreflengthtype, &
             legalcellstyle, SOLPStopology
@@ -1065,8 +1026,7 @@ module goatmod_userinput
         end if 
 
         ! General
-        options%debug           = .false. 
-        options%meth            = 'GD'
+        options%meth            = 'GG'
         options%gdinputfilepath = './GOAToptions.dat'
 
         ! Specify input filenames
@@ -1087,12 +1047,9 @@ module goatmod_userinput
             ! SOLPS defaults
             options%writefilepath   = solps_writefilepath
         else
-            options%writefilepath       = 'traduit.out.b2us_smoothed'
+            options%writefilepath       = 'traduit.out.b2us'
         end if 
         options%write_final         = .true. 
-        options%write_traduitb2us   = .true.
-        options%write_b2agdat       = .true. 
-        options%write_OMPdata       = .false. 
         options%write_topologicaldata = .false.
 
         ! Case identification options
@@ -1108,7 +1065,7 @@ module goatmod_userinput
             options%facelabelsubto(0))
         
         ! Structure options
-        allocate(options%TP(0), options%TPind(0), options%exclude(0))
+        allocate(options%exclude(0))
 
         ! OMP and IMP
         allocate(options%OMP_r(1:2), options%OMP_z(1:2), &
@@ -1129,6 +1086,7 @@ module goatmod_userinput
         class(GAoptionsUDT)       :: options   
         
         ! General options
+        options%debug       = .false.
         options%plt         = .false.
         options%plt_qm      = .false.
         options%meth        = 'simple'
@@ -1258,7 +1216,6 @@ module goatmod_userinput
 
         ! General
         options%runtype     = 'optimize'
-        options%gridtype    = 'plasma'
         options%meth        = 'KKT'
 
         ! Files to read other options
@@ -1281,7 +1238,6 @@ module goatmod_userinput
         class(GridOptionsUDT)        ::  options
 
         ! Default options
-        options%type                = 'plasma'
         options%readmeth            = 'b2fgmtry'
 
         ! Default grid location
@@ -1318,7 +1274,7 @@ module goatmod_userinput
         options%interpC                 = 3
         options%interpM                 = 6
         options%reinterpolate           = .false. 
-        options%resx                    = 100 
+        options%resx                    = 100
         options%resy                    = 100
 
         options%RBtor                   = 0
@@ -1590,21 +1546,6 @@ module goatmod_userinput
         options%evtmaxvessellength  = 0.2
         options%evtnoBL             = .true.
 
-        ! Options for flux surface removal 
-        options%removefluxsurfaces = .true.
-        options%remfspsitol = 1e-4 
-        options%remfspsirattol = 1e-1 
-        
-        ! Options for boundary triangle removal
-        options%removenarrowboundarytriangles = .true. 
-        options%rembndtriacriterion = 'angle' 
-        options%rembndtriaminangle = 15.0_R8*pi_R8/180.0_R8
-
-        ! Options for small face removal
-        options%removefaces = .false. 
-        options%remfacescriterion = 'facelength_radial_bnd'
-        options%remfacesminlength = 2e-3        
-
         ! Diagnostics
         options%dogriddiagnostics = .true. ! default true 
 
@@ -1667,8 +1608,6 @@ module goatmod_userinput
         ! Read options
         !=============
         ! General
-        field = 'goat.debug'
-        call ExtractOptionValueLogical0D(fid, field, options%debug)
         field = 'goat.meth'
         call ExtractOptionValueCharacter(fid, field, options%meth)
 
@@ -1687,12 +1626,6 @@ module goatmod_userinput
         call ExtractOptionValueCharacter(fid, field, options%writefilepath)
         field = 'goat.write_final'
         call ExtractOptionValueLogical0D(fid, field, options%write_final)
-        field = 'goat.write_traduitb2us'
-        call ExtractOptionValueLogical0D(fid, field, options%write_traduitb2us)
-        field = 'goat.write_b2agdat'
-        call ExtractOptionValueLogical0D(fid, field, options%write_b2agdat)
-        field = 'goat.write_OMPdata'
-        call ExtractOptionValueLogical0D(fid, field, options%write_OMPdata)
         field = 'goat.write_topologicaldata'
         call ExtractOptionValueLogical0D(fid, field, options%write_topologicaldata)
 
@@ -1830,6 +1763,10 @@ module goatmod_userinput
         
         ! Read options
         !=============
+        ! Debug
+        field = 'ga.debug'
+        call ExtractOptionValueLogical0D(fid, field, options%debug)
+
         ! General
         field = 'ga.plt'
         call ExtractOptionValueLogical0D(fid, field, options%plt)
@@ -2084,8 +2021,6 @@ module goatmod_userinput
         ! General
         field = 'gd.main.runtype'
         call ExtractOptionValueCharacter(fid, field, options%runtype)
-        field = 'gd.main.gridtype'
-        call ExtractOptionValueCharacter(fid, field, options%gridtype)
         field = 'gd.main.meth'
         call ExtractOptionValueCharacter(fid, field, options%meth)
 
@@ -2150,10 +2085,6 @@ module goatmod_userinput
         
         ! Read options
         !=============
-        ! Gridtype
-        field = 'goat.grid.type'
-        call ExtractOptionValueCharacter(fid, field, options%type)
-
         ! Reading method
         field = 'goat.grid.readmeth'
         call ExtractOptionValueCharacter(fid, field, options%readmeth)
@@ -2767,30 +2698,6 @@ module goatmod_userinput
         call ExtractOptionValueReal0D(fid, field, options%evtmaxvessellength)
         field = 'gg.adap.evt.noBL'
         call ExtractOptionValuelogical0D(fid, field, options%evtnoBL)
-
-        ! Options for flux surface removal 
-        field = 'gg.vd.removefluxsurfaces'
-        call ExtractOptionValueLogical0D(fid, field, options%removefluxsurfaces)
-        field = 'gg.vd.rfs.mark.psitol'
-        call ExtractOptionValueReal0D(fid, field, options%remfspsitol)
-        field = 'gg.vd.rfs.mark.psirattol'
-        call ExtractOptionValueReal0D(fid, field, options%remfspsirattol)
-        
-        ! Options for boundary triangle removal
-        field = 'gg.vd.removenarrowboundarytriangles'
-        call ExtractOptionValueLogical0D(fid, field, options%removenarrowboundarytriangles)
-        field = 'gg.vd.rnbt.mark.criterion'
-        call ExtractOptionValueCharacter(fid, field, options%rembndtriacriterion)
-        field = 'gg.vd.rnbt.mark.minangle'
-        call ExtractOptionValueReal0D(fid, field, options%rembndtriaminangle)
-
-        ! Options for small face removal
-        field = 'gg.vd.removefaces'
-        call ExtractOptionValueLogical0D(fid, field, options%removefaces)
-        field = 'gg.vd.rf.criterion'
-        call ExtractOptionValueCharacter(fid, field, options%remfacescriterion)
-        field = 'gg.vd.rf.minlength'
-        call ExtractOptionValueReal0D(fid, field, options%remfacesminlength)  
         
         ! Diagnostic options
         field = 'gg.dogriddiagnostics'

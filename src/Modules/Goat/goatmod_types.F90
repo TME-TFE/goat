@@ -819,34 +819,23 @@ module goatmod_types
     
         ! Construct grid
         !===============
-        select case (gridoptions%type)
-    
-        case ('plasma')
-    
-            ! Default plasma edge grid, check the provided format
-            select case (gridoptions%readmeth)
-    
-            case ('b2fgmtry_us')
-    
-                ! Extract the grid data structures
-                call ExtractGridData(grid, 'b2fgmtry_us', gridoptions)
-    
-            case ('traduitb2us')
-    
-                ! Extract the grid data structures 
-                call ExtractGridData(grid, 'traduitb2us', gridoptions)
-    
-            case default 
-    
-                call gdErrorHandler('unknown plasma grid input type')
-    
-            end select
-    
-    
-        case default
-    
-            call gdErrorHandler('unknown grid type')
-    
+        ! Check the provided format
+        select case (gridoptions%readmeth)
+
+        case ('b2fgmtry_us')
+
+            ! Extract the grid data structures
+            call ExtractGridData(grid, 'b2fgmtry_us', gridoptions)
+
+        case ('traduitb2us')
+
+            ! Extract the grid data structures 
+            call ExtractGridData(grid, 'traduitb2us', gridoptions)
+
+        case default 
+
+            call gdErrorHandler('unknown plasma grid input type')
+
         end select
     
         ! Compute grid interconnections
@@ -2273,16 +2262,6 @@ module goatmod_types
         write(fu, '(2a8,i12,4x,a4)') '*cf:    ','int     ', ncellface, 'cvFc'
         write(fu, fmt) cellface
     
-        if (goatoptions%write_OMPdata) then 
-            fmt = repeat(' ', 1000)
-            write(fu, '(2a8,i12,4x,a5)') '*cf:    ','int     ', ncvOMP, 'cvOMP'
-            write(fmt, *) '(', 12, '(', Ifm, '))'
-            write(fu, fmt) cvOMP
-            write(fu, '(2a8,i12,4x,a5)') '*cf:    ','int     ', ncvIMP, 'cvIMP'
-            write(fmt, *) '(', 12, '(', Ifm, '))'
-            write(fu, fmt) cvIMP
-        end if 
-    
         ! Face information
         tempstring = '*cf: fc fcVx(:,1) fcVx(:,2) fcLbl fcReg fcAligned'
         write(fu, '(a)' ) tempstring
@@ -2293,18 +2272,6 @@ module goatmod_types
               write(fu, fmt) i, facevert(i, 1), facevert(i, 2), labelf(i), &
                  regf(i), alignedf(i)
         end do
-    
-        if (goatoptions%write_OMPdata) then 
-            tempstring = repeat(' ', 1000)
-            write(fu, '(2a8,i12,4x,a5)') '*cf:    ','int     ', nfcOMP, 'fcOMP'
-            fmt = repeat(' ', 1000)
-            write(fmt, *) '(', 12, '(', Ifm, '))'
-            write(fu, fmt) fcOMP
-            write(fu, '(2a8,i12,4x,a5)') '*cf:    ','int     ', nfcIMP, 'fcIMP'
-            fmt = repeat(' ', 1000)
-            write(fmt, *) '(', 12, '(', Ifm, '))'
-            write(fu, fmt) fcIMP
-        end if
     
         ! Flux tube information
         tempstring = '*cf: ft ftCvP(:,1) ftCvP(:,2) ftFcP(:,1) ftFcP(:,2) ftReg'

@@ -132,8 +132,6 @@ module goatmod_userinput
  
 
         ! Structure options
-        integer(I8), allocatable    :: TP(:) ! to be replaced by structures and IDs if for GD - and to be moved to GD options 
-        integer(I8), allocatable    :: TPind(:) 
         integer(I8), allocatable    :: exclude(:)
 
         ! OMP and IMP
@@ -1091,7 +1089,7 @@ module goatmod_userinput
             options%facelabelsubto(0))
         
         ! Structure options
-        allocate(options%TP(0), options%TPind(0), options%exclude(0))
+        allocate(options%exclude(0))
 
         ! OMP and IMP
         allocate(options%OMP_r(1:2), options%OMP_z(1:2), &

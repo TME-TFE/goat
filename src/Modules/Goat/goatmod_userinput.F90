@@ -514,7 +514,7 @@ module goatmod_userinput
         character(:), allocatable   :: runtype 
         character(:), allocatable   :: meth 
         character(:), allocatable   :: filepath 
-        
+
         ! Files to read other options
         character(:), allocatable   :: designoptionsfile 
         character(:), allocatable   :: gridoptionsfile 
@@ -536,15 +536,12 @@ module goatmod_userinput
 
         ! Structure containing options for grid manipulation (mainly
         ! reading and writing). The following fields are present:
-        ! - type:       the type of grid that is considered. Only
-        !                   'plasma' is currently available. 
         ! - readmeth:       the type of inputfile. Can be 'b2fgmtry' 
         !                   or 'traduitb2us'. Both are unstructured!
         ! - filepath:       file path indicating where the grid file
         !                   data is stored
 
         ! Input filepaths and types
-        character(:), allocatable   :: type 
         character(:), allocatable   :: readmeth 
         character(:), allocatable   :: filepath 
 
@@ -1267,7 +1264,6 @@ module goatmod_userinput
         class(GridOptionsUDT)        ::  options
 
         ! Default options
-        options%type                = 'plasma'
         options%readmeth            = 'b2fgmtry'
 
         ! Default grid location
@@ -2130,10 +2126,6 @@ module goatmod_userinput
         
         ! Read options
         !=============
-        ! Gridtype
-        field = 'goat.grid.type'
-        call ExtractOptionValueCharacter(fid, field, options%type)
-
         ! Reading method
         field = 'goat.grid.readmeth'
         call ExtractOptionValueCharacter(fid, field, options%readmeth)

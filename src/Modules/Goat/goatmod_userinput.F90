@@ -138,7 +138,7 @@ module goatmod_userinput
 
         ! OMP and IMP
         real(R8), allocatable       :: OMP_r(:), OMP_z(:), IMP_r(:), &
-            IMP_z(:)  ! to be kept, but maybe move to GA? 
+            IMP_z(:)  
 
     contains
 
@@ -493,8 +493,6 @@ module goatmod_userinput
 
         ! - runtype: type of run for grid deformation. currently, only 
         ! 'optimize' is available, though may be extended in the future
-        ! - gridtype: only available options is plasma edge grid 
-        ! ('plasma')
         ! - meth: only supported option is 'KKT', though augmented 
         ! lagrangian is also available. Method to solve optimization 
         ! problem when using 'optimize' as runtype
@@ -513,11 +511,10 @@ module goatmod_userinput
         ! - facelabelsubto:     replacement labels
 
         ! General deformation options
-        character(:), allocatable   :: runtype ! to be removed
-        character(:), allocatable   :: gridtype ! to be removed?
+        character(:), allocatable   :: runtype 
         character(:), allocatable   :: meth 
-        character(:), allocatable   :: filepath ! to be removed? 
-
+        character(:), allocatable   :: filepath 
+        
         ! Files to read other options
         character(:), allocatable   :: designoptionsfile 
         character(:), allocatable   :: gridoptionsfile 
@@ -1248,7 +1245,6 @@ module goatmod_userinput
 
         ! General
         options%runtype     = 'optimize'
-        options%gridtype    = 'plasma'
         options%meth        = 'KKT'
 
         ! Files to read other options
@@ -2070,8 +2066,6 @@ module goatmod_userinput
         ! General
         field = 'gd.main.runtype'
         call ExtractOptionValueCharacter(fid, field, options%runtype)
-        field = 'gd.main.gridtype'
-        call ExtractOptionValueCharacter(fid, field, options%gridtype)
         field = 'gd.main.meth'
         call ExtractOptionValueCharacter(fid, field, options%meth)
 

@@ -876,30 +876,6 @@ module goatmod_userinput
         !                           not desired. Only has effect if 
         !                           boundary layers are applied of course)
 
-        ! Options for flux surface removal - to be deleted
-        ! - removefluxsurfaces:     switch to remove or not
-        ! - remfspsitol:            absolute tolerance for difference in 
-        !                           flux value between flux surfaces 
-        !                           (if below, one is removed)
-        ! - remfspsirattol:         maximal ratio between flux surface 
-        !                           difference (and inverse), if above/
-        !                           below: removed
-
-        ! Options for boundary triangle removal - to be deleted
-        ! - removenarrowboundarytriangles:  switch
-        ! - rembndtùriacriterion:    criterion for removal, typically 
-        !                           'angle' (if too small, remove triangle)
-        ! - rmbndtriaminangle:      minimal angle [rad] (too small - removed)
-        !                           input is in degrees!
-        
-        ! Options for small face removal - to be deleted
-        ! - removefaces             switch 
-        ! - remfacescriterion       criterion to remove faces. Typically
-        !                           'facelength_radial_bnd' to remove
-        !                           too narrow radial faces at the 
-        !                           boundary 
-        ! - remfacesminlength       minimal length of these faces  [m] 
-
         ! Options for refinement
         ! - refmeth:                method for refinement. Can be 'no' 
         !                           (no additional refinement), 
@@ -980,8 +956,8 @@ module goatmod_userinput
         ! - dogriddiagnostics   run grid diagnostics. Will be time consuming!
 
         
-        logical                     :: removefluxsurfaces, &
-            removenarrowboundarytriangles, removefaces, refLBdoxp, &
+        logical                     :: &
+            refLBdoxp, &
             refLBdovessel, vdpdincludexp, coarsencontours, refBLdotarget, &
             refBLdovessel, readexistingrefdata, radrefBLdosp, radrefLBdosp, &
             extendtptubes, extendvesseltubes, refdlBLlengthbased, &
@@ -998,8 +974,7 @@ module goatmod_userinput
             vdpddensityatinf, vdrdfieldwidth, vdrdfacelength, &
             vdrddecaylengthxp, vdrddensityatxp, vdrddensityatinf, &
             vdrddecaylengthsp, vdrddensityatsp, &
-            remfspsitol, remfspsirattol, rembndtriaminangle, &
-            remfacesminlength, refLBLmininf, refLBLmaxinf, refLBLminxp, &
+            refLBLmininf, refLBLmaxinf, refLBLminxp, &
             refLBLmaxxp, refLBdecaylengthxp, orthtracerstep, &
             radrefLBLmininf, radrefLBLmaxinf, radrefLBLminsp, &
             radrefLBLmaxsp, radrefLBdecaylengthsp, evtmaxvessellength
@@ -1009,7 +984,7 @@ module goatmod_userinput
             refBLdltarget, refBLdlvessel, radrefBLdlsp, vdrdx, vdrdy, &
             vdrdd, vdrdval, refBLdlstructure
         character(:), allocatable   :: vdptype, vdpdtype, vdrtype, &
-            vdrdtype, rembndtriacriterion, remfacescriterion, ggmethod, &
+            vdrdtype, ggmethod, &
             cellconstructionmethod, TMcellgriddingorder, refmeth, vdpplftype, &
             refdatafile, radrefmeth, reflengthtype, radreflengthtype, &
             legalcellstyle, SOLPStopology
@@ -1569,21 +1544,6 @@ module goatmod_userinput
         options%extendvesseltubes   = .false. 
         options%evtmaxvessellength  = 0.2
         options%evtnoBL             = .true.
-
-        ! Options for flux surface removal 
-        options%removefluxsurfaces = .true.
-        options%remfspsitol = 1e-4 
-        options%remfspsirattol = 1e-1 
-        
-        ! Options for boundary triangle removal
-        options%removenarrowboundarytriangles = .true. 
-        options%rembndtriacriterion = 'angle' 
-        options%rembndtriaminangle = 15.0_R8*pi_R8/180.0_R8
-
-        ! Options for small face removal
-        options%removefaces = .false. 
-        options%remfacescriterion = 'facelength_radial_bnd'
-        options%remfacesminlength = 2e-3        
 
         ! Diagnostics
         options%dogriddiagnostics = .true. ! default true 
@@ -2737,30 +2697,6 @@ module goatmod_userinput
         call ExtractOptionValueReal0D(fid, field, options%evtmaxvessellength)
         field = 'gg.adap.evt.noBL'
         call ExtractOptionValuelogical0D(fid, field, options%evtnoBL)
-
-        ! Options for flux surface removal 
-        field = 'gg.vd.removefluxsurfaces'
-        call ExtractOptionValueLogical0D(fid, field, options%removefluxsurfaces)
-        field = 'gg.vd.rfs.mark.psitol'
-        call ExtractOptionValueReal0D(fid, field, options%remfspsitol)
-        field = 'gg.vd.rfs.mark.psirattol'
-        call ExtractOptionValueReal0D(fid, field, options%remfspsirattol)
-        
-        ! Options for boundary triangle removal
-        field = 'gg.vd.removenarrowboundarytriangles'
-        call ExtractOptionValueLogical0D(fid, field, options%removenarrowboundarytriangles)
-        field = 'gg.vd.rnbt.mark.criterion'
-        call ExtractOptionValueCharacter(fid, field, options%rembndtriacriterion)
-        field = 'gg.vd.rnbt.mark.minangle'
-        call ExtractOptionValueReal0D(fid, field, options%rembndtriaminangle)
-
-        ! Options for small face removal
-        field = 'gg.vd.removefaces'
-        call ExtractOptionValueLogical0D(fid, field, options%removefaces)
-        field = 'gg.vd.rf.criterion'
-        call ExtractOptionValueCharacter(fid, field, options%remfacescriterion)
-        field = 'gg.vd.rf.minlength'
-        call ExtractOptionValueReal0D(fid, field, options%remfacesminlength)  
         
         ! Diagnostic options
         field = 'gg.dogriddiagnostics'

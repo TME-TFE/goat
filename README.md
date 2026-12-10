@@ -29,6 +29,12 @@ Having these dependencies installed, the code is installed as follows:
 - To compile goat, execute `make goat` (or `make goat_debug`) to compile the executable name `goat.exe` and `goat_debug.exe`. After compilation, these should be found in the executables again.
 - To link properly to the newly compiled executables, rerun `source setup.csh` again
 
+Alternatively, goat can be built with CMake (version 3.18 or newer), which resolves the Fortran module dependencies itself, in a separate build directory:
+- `cmake -S . -B builds/cmake` (add `-DCMAKE_BUILD_TYPE=Debug` for `goat_debug.exe`, `-DCMAKE_PREFIX_PATH=<SuiteSparse prefix>` for a SuiteSparse not installed in the system, `-DBLA_VENDOR=OpenBLAS` to choose OpenBLAS)
+- `cmake --build builds/cmake -j 2` builds `goat.exe` in `builds/cmake`
+- `cmake --install builds/cmake --prefix <directory>` installs it in `<directory>/bin`, and the scripts and input file stencils in `<directory>/share/goat`
+- Options: `-DGOAT_BUILD_SHAPEOPT=ON` builds `shapeopt.exe`, `-DGOAT_BUILD_TESTS=ON` builds `tests.exe` and `testc.exe`, `-DGOAT_WITH_SOLPS=ON -DGOAT_B25LIBPATH=<B2.5 build directory>` couples goat to SOLPS-ITER, `-DGOAT_WITH_MUMPS=ON` uses MUMPS (with MPI)
+
 To test if installation was successful, try one of the example cases (see Usage section below). 
 
 ## Usage

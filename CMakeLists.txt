@@ -3,6 +3,7 @@
 #   cmake -S . -B builds/cmake [-DCMAKE_BUILD_TYPE=Debug]
 #   cmake --build builds/cmake -j 2
 #   cmake --install builds/cmake --prefix <install directory>
+#   ctest --test-dir builds/cmake    (runs the COMPASS example)
 #
 # builds goat.exe and shapeopt.exe (goat_debug.exe, ... for the Debug build
 # type), and with GOAT_BUILD_TESTS tests.exe and testc.exe, installs them in
@@ -200,4 +201,30 @@ foreach(directory scripts InputfilesStencils Examples)
       PATTERN *.exe EXCLUDE
       PATTERN output EXCLUDE)
   endif()
+endforeach()
+
+# Examples run by ctest, e.g. ctest --test-dir builds/cmake -R COMPASS
+#=====================================================================
+# Each example is copied to Examples/<name> in the build directory and run
+# there by goat.exe, with OMP_STACKSIZE of SETUP/openmp. goat stops without
+# an error code on errors, so the test passes when it reports none.
+enable_testing()
+set(GOAT_EXAMPLE_TESTS COMPASS_16151_1150ms CACHE STRING
+  "Examples run by ctest, a list of directory names in Examples")
+foreach(example ${GOAT_EXAMPLE_TESTS})
+  if(NOT IS_DIRECTORY ${PROJECT_SOURCE_DIR}/Examples/${example})
+    message(FATAL_ERROR "GOAT_EXAMPLE_TESTS: no Examples/${example}")
+  endif()
+  add_test(NAME ${example}_copy
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+      ${PROJECT_SOURCE_DIR}/Examples/${example}
+      ${PROJECT_BINARY_DIR}/Examples/${example})
+  add_test(NAME ${example} COMMAND goat
+    WORKING_DIRECTORY ${PROJECT_BINARY_DIR}/Examples/${example})
+  set_tests_properties(${example}_copy PROPERTIES FIXTURES_SETUP ${example})
+  set_tests_properties(${example} PROPERTIES
+    FIXTURES_REQUIRED ${example}
+    ENVIRONMENT OMP_STACKSIZE=512M
+    PASS_REGULAR_EXPRESSION "Errorhandler: no recorded errors"
+    TIMEOUT 3600)
 endforeach()

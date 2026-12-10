@@ -34,6 +34,7 @@ Alternatively, goat can be built with CMake (version 3.18 or newer), which resol
 - `cmake -S . -B builds/cmake` (add `-DCMAKE_BUILD_TYPE=Debug` for `goat_debug.exe`, `-DCMAKE_PREFIX_PATH=<SuiteSparse prefix>` for a SuiteSparse not installed in the system, `-DBLA_VENDOR=OpenBLAS` to choose OpenBLAS)
 - `cmake --build builds/cmake -j 2` builds `goat.exe` and `shapeopt.exe` in `builds/cmake`
 - `cmake --install builds/cmake --prefix <directory>` installs it in `<directory>/bin`, and the scripts and examples in `<directory>/share/goat`
+- `ctest --test-dir builds/cmake` runs the COMPASS example (`Examples/COMPASS_16151_1150ms`) with `goat.exe` in `builds/cmake/Examples` (`-DGOAT_EXAMPLE_TESTS="COMPASS_16151_1150ms;ASDEX"` selects the examples to run)
 - Options: `-DGOAT_BUILD_SHAPEOPT=OFF` skips `shapeopt.exe`, `-DGOAT_BUILD_TESTS=ON` builds `tests.exe` and `testc.exe`, `-DGOAT_WITH_SOLPS=ON -DGOAT_B25LIBPATH=<B2.5 build directory>` couples goat to SOLPS-ITER, `-DGOAT_WITH_MUMPS=ON` uses MUMPS (with MPI)
 
 To test if installation was successful, try one of the example cases (see Usage section below). 

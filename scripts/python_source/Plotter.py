@@ -1,6 +1,14 @@
 # Main plotter class
+import os
 import matplotlib as mpl
-mpl.use('TkAgg') # set the gui backend for the cluster...
+# Set the gui backend for the cluster, unless $MPLBACKEND chooses one. If
+# Python has no Tk (or no display), matplotlib chooses another, e.g. QtAgg.
+if not os.environ.get('MPLBACKEND'):
+    try:
+        import tkinter
+        mpl.use('TkAgg')
+    except ImportError:
+        pass
 from matplotlib import pyplot as plt
 import numpy as np
 from . import Datahandler as dh

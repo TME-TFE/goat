@@ -33,8 +33,31 @@ Having these dependencies installed, the code is installed as follows:
 - To link properly to the newly compiled executables, rerun `source setup.csh` again
 
 ### Using CMake
-- Running the 'build.sh' script in the main folder will build the basic 'Debug' and 'Release' versions of the code automatically. The resulting executables are stored in a different location and linked to using symbolic links 'goat_debug.exe' and 'goat.exe', such that, usage-wise, nothing should change (these paths are added in the setup.csh script, so executing 'goat_debug.exe' in a case folder should work exactly the same as before)
-- Note that currently, any environment-specific compiler settings etc are ignored (unless specified in CMake variables before). This remains to be improved in the future. 
+- Running `./build.sh` in the repository root builds the Debug and Release `goat` executable targets. The executables are installed under `executables/Debug` and `executables/Release`, with `goat_debug.exe` and `goat.exe` links in the repository root.
+- To configure and build one configuration directly, use the matching CMake preset:
+
+  ```sh
+  cmake --preset debug
+  cmake --build --preset debug --verbose
+  ```
+
+  Use `release` in place of `debug` for the Release build.
+- When GOAT is added to a larger CMake project with `add_subdirectory()`, the parent project retains control of the build type and global compiler configuration. GOAT enables the C and Fortran languages and declares its Fortran and C language requirements on its own targets.
+- The parent may provide GOAT's complete SuiteSparse dependency set as CMake target(s) before adding GOAT. Set `GOAT_SUITESPARSE_TARGETS` to an aggregate target or a semicolon-separated list of component targets. These targets must provide the headers and link requirements for both UMFPACK (used by the Fortran linear solver interface) and CXSparse (used by the C sparse-matrix layer), as well as their required supporting libraries. GOAT reuses this explicit set, or a parent-provided `goat::suitesparse` aggregate target; otherwise it discovers its required SuiteSparse libraries and headers itself. It does not assume a generic `SuiteSparse::UMFPACK` or `SuiteSparse::SuiteSparse` target is complete enough. For example:
+
+  ```cmake
+  # framework::suitesparse is an existing target from the parent project.
+  set(GOAT_SUITESPARSE_TARGETS framework::suitesparse)
+  add_subdirectory(path/to/goat)
+  ```
+
+- `GOAT_ENABLE_OPENMP` controls GOAT's OpenMP use and defaults to `ON`. When enabled, GOAT reuses existing `OpenMP::OpenMP_C` and `OpenMP::OpenMP_Fortran` targets, or discovers them if unavailable.
+- `GOAT_ENABLE_PROJECT_OPTIONS` controls GOAT-specific warnings and Debug/Release compiler flags, and defaults to `ON`. Set it to `OFF` when the parent framework supplies its own compilation policy:
+
+  ```cmake
+  set(GOAT_ENABLE_PROJECT_OPTIONS OFF)
+  add_subdirectory(path/to/goat)
+  ```
 
 To test if installation was successful, try one of the example cases (see Usage section below). 
 

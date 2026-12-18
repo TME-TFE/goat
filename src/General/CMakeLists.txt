@@ -40,16 +40,10 @@ target_link_libraries(mod_linearsolverinterface PUBLIC
     mod_errorhandler
     mod_inputfileparser)
 target_link_libraries(mod_linearsolverinterface PRIVATE # Need to link the linear solvers too here
-    ${UMFPACK_LIB}
-    ${CHOLMOD_LIB}
-    ${AMD_LIB}
-    ${COLAMD_LIB}
-    ${SUITESPARSECONFIG_LIB}
-
+    goat_suitesparse
     BLAS::BLAS
     LAPACK::LAPACK
-
-    OpenMP::OpenMP_Fortran) 
+    goat_openmp)
 
 # mod_plotter
 add_library(mod_plotter STATIC mod_plotter.F90)

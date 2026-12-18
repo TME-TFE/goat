@@ -1,6 +1,14 @@
 # Main plotter class
+import os
 import matplotlib as mpl
-mpl.use('TkAgg') # set the gui backend for the cluster...
+# Set the gui backend for the cluster, unless $MPLBACKEND chooses one. If
+# Python has no Tk (or no display), matplotlib chooses another, e.g. QtAgg.
+if not os.environ.get('MPLBACKEND'):
+    try:
+        import tkinter
+        mpl.use('TkAgg')
+    except ImportError:
+        pass
 from matplotlib import pyplot as plt
 import numpy as np
 from . import Datahandler as dh
@@ -20,7 +28,7 @@ filesep = '/' # file separator
 
 # Data
 #-----
-GUARD_CELL_WIDTH = 0.1 # width of guard cell for plotting
+GUARD_CELL_WIDTH = 0.001 # width of guard cell for plotting
 
 # Enable gui events
 #------------------
@@ -1289,6 +1297,38 @@ def PlotGridFaces(grid, fignum):
     # Set axes
     SetAxesLimits2D(plt.gca(), xb, yb)
 
+def PlotGridAlignedFaces(grid, fignum):
+    # Plot aligned only
+
+    # Initialize plotting bounds
+    xb = [min(grid.vert.x), max(grid.vert.x)]
+    yb = [min(grid.vert.y), max(grid.vert.y)]
+
+    # Construct aligned and non-aligned face coordinates
+    try:
+        aligned = np.nonzero(grid.face.aligned)
+        aligned = aligned[0]
+    except:
+        aligned = np.arange(0, grid.face.ntot, 1, dtype=int)
+    xfal = np.zeros(len(aligned)*3, dtype=float)
+    yfal = np.zeros(len(aligned)*3, dtype=float)
+
+    cc = 0
+    for i in aligned: 
+        xfal[3*cc] = grid.vert.x[grid.face.v1[i]-1]
+        xfal[3*cc+1] = grid.vert.x[grid.face.v2[i]-1]
+        xfal[3*cc+2] = np.nan
+        yfal[3*cc] = grid.vert.y[grid.face.v1[i]-1]
+        yfal[3*cc+1] = grid.vert.y[grid.face.v2[i]-1]
+        yfal[3*cc+2] = np.nan
+        cc = cc + 1 
+    
+    # Plot faces
+    PlotPolygons2D(xfal, yfal, fignum, color='b', marker='', linewidth=0.25)
+
+    # Set axes
+    SetAxesLimits2D(plt.gca(), xb, yb)
+
 # Grid generation data plotting: cells
 def PlotGridCells(grid, fignum):
     # Plot cells only
@@ -1967,7 +2007,25 @@ def PlotPolygons2DQuiver(x, y, fignum, **plotargs):
     dx = -(x[0:len(x)-1] - x[1:len(x)])
     dy = -(y[0:len(y)-1] - y[1:len(y)])
     plt.quiver(x[0:len(x)-1], y[0:len(y)-1], dx, dy, 
-        **plotargs, angles='xy', scale_units='xy', scale=1)
+        **plotargs, angles='xy', scale_units='xy', scale=1, headwidth=6)
+def PlotPolygonNormals2D(x, y, fignum, **plotargs):
+     # Set the current figure
+    plt.figure(fignum)
+
+    # Plot the data as a polygon plot
+    #fig, ax = plt.subplots()
+    plt.plot(x, y, **plotargs)
+
+    # Plot normalized normal vector
+    dx = -(x[0:len(x)-1] - x[1:len(x)])
+    dy = -(y[0:len(y)-1] - y[1:len(y)])
+    nx = -dy/np.sqrt(dx**2 + dy**2)
+    ny = dx/np.sqrt(dx**2 + dy**2)
+    xf = 0.5*(x[0:len(x)-1] + x[1:len(x)])
+    yf = 0.5*(y[0:len(y)-1] + y[1:len(y)])
+    plt.quiver(xf, yf, nx, ny, 
+        **plotargs, angles='xy', scale_units='xy', headwidth=6)
+
 
 def PlotVertexPairs2DQuiver(x1, y1, x2, y2, fignum, **plotargs):
     # Plot an arrow between vertex pairs defined by (x1, y1), (x2, y2)
@@ -2307,6 +2365,13 @@ def PlotCellBasedQuantity2D(grid, val, fignum, bounds=[-np.inf, np.inf], doguard
                 # Add vertex coordinates
                 verts.append(list(zip(tx, ty)))
 
+        if doguardcells:
+            bounds[0] = np.min(val)
+            bounds[1] = np.max(val)
+        else:
+            bounds[0] = np.min(val[0:grid.cell.nci])
+            bounds[1] = np.max(val[0:grid.cell.nci])
+
         
 
     else:
@@ -2316,6 +2381,8 @@ def PlotCellBasedQuantity2D(grid, val, fignum, bounds=[-np.inf, np.inf], doguard
             
             verts.append(list(zip(grid.vert.x[tv], grid.vert.y[tv])))
 
+
+    
     # Make patchplot
     thisval = copy.deepcopy(val)
     thisval = np.where(thisval > bounds[1], np.repeat(bounds[1], len(val), 0), thisval)
@@ -2324,6 +2391,61 @@ def PlotCellBasedQuantity2D(grid, val, fignum, bounds=[-np.inf, np.inf], doguard
 
     # Set axes
     SetAxesLimits2D(plt.gca(), grid.cell.x, grid.cell.y)
+
+def PlotFaceBasedQuantity2D(grid, val, fignum, bounds=[-np.inf, np.inf]):
+    # Description
+    #------------
+    # Make a patchplot of a scalar face based quantity. For each face, a 
+    # plotting 'cell' is constructed, based on the face cell neighbours.
+    # The coordinates are then: [nb1, v1, nb2, v2] if it is an internal 
+    # cell, otherwise it is [nb1, v1, v2] 
+
+    # Plot grid faces 
+    PlotGridFaces(grid, fignum)
+
+    # Check
+    if (len(val) != grid.face.ntot):
+        raise ValueError('PlotFaceBasedQuantity2D: ' \
+            'value length is not equal to number of grid faces')
+        
+    # Construct cell polygon collection
+    verts = []
+    for i in np.arange(0, grid.face.ntot):
+        # Check
+        if grid.face.nb1[i] == 0:
+            raise ValueError('PlotFaceBasedQuantity2D: face without first neighbour detected, unexpected')
+
+        # Add coordinates
+        if grid.face.nb2[i] == 0:
+            tc1 = grid.face.nb1[i]
+            tv1 = grid.face.v1[i]
+            tv2 = grid.face.v2[i]
+            tx = [grid.cell.x[tc1-1], grid.vert.x[tv1-1], grid.vert.x[tv2-1]]
+            ty = [grid.cell.y[tc1-1], grid.vert.y[tv1-1], grid.vert.y[tv2-1]]
+        else:
+            tc1 = grid.face.nb1[i]
+            tv1 = grid.face.v1[i]
+            tc2 = grid.face.nb2[i]
+            tv2 = grid.face.v2[i]
+            tx = [grid.cell.x[tc1-1], grid.vert.x[tv1-1], grid.cell.x[tc2-1], grid.vert.x[tv2-1]]
+            ty = [grid.cell.y[tc1-1], grid.vert.y[tv1-1], grid.cell.y[tc2-1], grid.vert.y[tv2-1]]
+
+        verts.append(list(zip(tx, ty)))
+
+    
+        bounds[0] = np.min(val[0:grid.face.ntot])
+        bounds[1] = np.max(val[0:grid.face.ntot])
+
+    
+    # Make patchplot
+    thisval = copy.deepcopy(val)
+    thisval = np.where(thisval > bounds[1], np.repeat(bounds[1], len(val), 0), thisval)
+    thisval = np.where(thisval < bounds[0], np.repeat(bounds[0], len(val), 0), thisval)
+    PlotGeneral2DPatch(verts, thisval, fignum)
+
+    # Set axes
+    SetAxesLimits2D(plt.gca(), grid.cell.x, grid.cell.y)
+
 
 def PlotVertBasedQuantity2D(grid, val, fignum):
 

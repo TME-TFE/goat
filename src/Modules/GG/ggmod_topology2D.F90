@@ -423,10 +423,11 @@ module ggmod_topology2D
             yps, xg, yg, Vf, xgv, ygv
         real(R8), parameter                     :: emptyR8(0)= 0
         real(R8), allocatable, dimension(:)     :: xtp, ytp, Ftp, &
-            xe, ye, fe
+            xe, ye, fe, Vv
         integer(I8)                             :: nv, ntp 
         integer(I8), allocatable, dimension(:)  :: typee, IDs
         integer(I8), parameter                  :: emptyI8(0) = 0
+        logical, allocatable, dimension(:)      :: outbnd
         type(VesselUDT)                         :: newvessel
 
         ! Loop
@@ -446,6 +447,17 @@ module ggmod_topology2D
         xb = [minval([xps, magneticField%interp%xgv]), maxval([xps, magneticField%interp%xgv])]
         yb = [minval([yps, magneticField%interp%ygv]), maxval([yps, magneticField%interp%ygv])]
 
+        ! Throw an error if the magnetic field does not cover the 
+        ! entire vessel area (and further)
+        if ((maxval(magneticField%interp%xgv) <= maxval(xps)) .or. &
+            (maxval(magneticField%interp%ygv) <= maxval(yps)) .or. &
+            (minval(magneticField%interp%xgv) >= minval(xps)) .or. &
+            (minval(magneticField%interp%ygv) >= minval(yps))) then 
+            call gdErrorHandler('ConstructBasicTopologicalMesh: ' // & 
+                'the magnetic field does not fully cover the vessel ' // & 
+                'geometry. Please extend the equilibrium')
+        end if 
+
         ! Construct a 2D structured grid for tracing (may be extended
         ! in the future for different grid types)
         nv = options%vresx*options%vresy
@@ -459,6 +471,14 @@ module ggmod_topology2D
         call TraceExtrema2D(xe, ye, fe, typee, fieldtracer, magneticField, &
             options%fdonewton)
 
+        ! Take only those that lie inside the vessel (otherwise spurious refinement may occur)
+        allocate(Vv(size(xe)))
+        call vessel%plfvessel%Evaluate(xe, ye, 0, 0, Vv)
+        outbnd = Vv >= 0
+        xe = pack(xe, .not. outbnd)
+        ye = pack(ye, .not. outbnd)
+        deallocate(Vv)
+
         ! Add extrema & related boundaries
         !=================================
         ! Tangency points & vessel geometry
@@ -470,7 +490,7 @@ module ggmod_topology2D
             call WriteTopologicalMesh(topomesh, 'topomesh_aftertp', .false.)
         end if 
 
-        ! Construct refined grid based on tangency points and extrema
+        ! Construct refined grid based on tangency points and extrema 
         ntp = count((topomesh%vert%type == TMvertextp1ID) .or. (topomesh%vert%type == TMvertextp2ID))
         allocate(xtp(ntp), ytp(ntp), Ftp(ntp), IDs(ntp))
         xtp = pack(topomesh%vert%x, &
@@ -830,7 +850,8 @@ module ggmod_topology2D
             nx, nvinit
         integer(I8), allocatable, dimension(:)  :: ts1, ts2, tt, typee, &
             vf1, vf2, teid, tsid, sortind, temps1, temps2, v1, v2, tcIDs
-        real(R8)                                :: tempx, tempy, ltot
+        real(R8)                                :: tempx, tempy, ltot, &
+            drtol, dztol
         real(R8), allocatable, dimension(:)     :: xg, yg, f, fx, fy, &
             tx, ty, thiseig, tf, tfxx, tfxy, tfyy, xe, ye, fe, tsr1, tsr2, &
             tsrid, tempxint, tempyint, tfval, dtfval, frac, dx, dy, dl
@@ -949,10 +970,15 @@ module ggmod_topology2D
             fypsrid(i) = ConstructRealDynamicArray()
         end do 
 
+        ! Set tolerances for newton solver
+        drtol = abs(3*sum(magneticField%interp%refdx)/size(magneticField%interp%refdx))
+        dztol = abs(3*sum(magneticField%interp%refdy)/size(magneticField%interp%refdy))
+
         ! Compute intersections
-        !$omp parallel do default(none) schedule(dynamic) collapse(2) &
+        !$omp parallel do default(none) schedule(dynamic) collapse(2) ordered &
         !$omp shared(fxp, fyp, magneticField, fxpeid, fxpsid, fxpsrid, &
-        !$omp fypeid, fypsid, fypsrid, xc, yc, fc, tc, ec, nfxc, nfyc, donewton) & 
+        !$omp fypeid, fypsid, fypsrid, xc, yc, fc, tc, ec, nfxc, nfyc, &
+        !$omp drtol, dztol, donewton) & 
         !$omp private(i, j, tx, ty, ts1, ts2, tsr1, tsr2, nx, tt, k, &
         !$omp tempx, tempy, conv, tf, tfxx, tfxy, tfyy, thiseig)
         do i = 1, nfxc
@@ -975,8 +1001,14 @@ module ggmod_topology2D
                         
                         ! Check 
                         if (conv) then 
-                            tx(k) = tempx
-                            ty(k) = tempy
+                            if ((abs(tempx - tx(k)) > drtol) .or. (abs(tempy - ty(k)) > dztol)) then 
+                                ! Don't update
+                                print *, 'TraceExtrema2DBox: newton solver did ' // & 
+                                'not converge, taking original estimate'
+                            else
+                                tx(k) = tempx
+                                ty(k) = tempy
+                            end if 
                         else
                             print *, 'TraceExtrema2DBox: newton solver did ' // & 
                                 'not converge, taking original estimate'
@@ -1012,8 +1044,13 @@ module ggmod_topology2D
                         tt(k) = 0;
                     end if
 
-                    ! Update counter
-                    !$omp critical
+                end do
+
+                ! Store IDs, connectivity, and values together so each
+                ! extremum ID remains aligned with its coordinate-array index
+                ! when contour pairs are processed by different threads.
+                !$omp ordered
+                do k = 1, nx
                     ec = ec + 1
 
                     ! Store intersection data
@@ -1023,16 +1060,13 @@ module ggmod_topology2D
                     call fypeid(j)%Append(ec)
                     call fypsid(j)%Append(ts2(k))
                     call fypsrid(j)%Append(tsr2(k))
-                    !$omp end critical
-                end do 
+                end do
 
-                ! Append
-                !$omp critical
                 call xc%Append(tx)
                 call yc%Append(ty)
                 call fc%Append(tf)
                 call tc%Append(tt)
-                !$omp end critical
+                !$omp end ordered
 
                 ! Housekeeping
                 deallocate(tt, tf, tfxx, tfyy, tfxy)
@@ -1248,7 +1282,9 @@ module ggmod_topology2D
                     dy = ty(2:) - ty(1:size(ty)-1)
                     dl = sqrt(dx**2 + dy**2)
                     ltot = sum(dl)
-                    tfval = fieldtracer%Evaluate(tx, ty)
+                    allocate(tfval(size(tx)))
+                    call magneticField%interp%Evaluate(tx, ty, 0, 0, tfval)
+                    ! tfval = fieldtracer%Evaluate(tx, ty)
                     dtfval = tfval(2:) - tfval(1:size(tfval)-1)
 
                     ! Determine length fraction that is non-monotonous
@@ -1263,6 +1299,7 @@ module ggmod_topology2D
                     end if 
                     frac(j) = sum(dl)/ltot
                     frac(j) = abs((maxval(tfval) - minval(tfval))/abs(tfval(1) - tfval(size(tfval))))
+                    deallocate(tfval)
                 end do 
 
                 ! Keep the one where frac is minimal
@@ -1271,10 +1308,46 @@ module ggmod_topology2D
                 ! Housekeeping 
                 deallocate(frac)
             else
+                ! Check if we should keep this contour
                 ! Mark this contour to be kept
                 keepind(cIDs(i)%Get()) = .true. 
             end if
         end do
+
+        ! Keep only connections that are monotonous in psi values (up to 
+        ! some tolerance...)
+        allocate(frac(1))
+        do i = 1, size(allc)
+            ! Get coordinates etc
+            tx = allc(i)%x
+            ty = allc(i)%y
+            dx = tx(2:) - tx(1:size(tx)-1)
+            dy = ty(2:) - ty(1:size(ty)-1)
+            dl = sqrt(dx**2 + dy**2)
+            ltot = sum(dl)
+            allocate(tfval(size(tx)))
+            call magneticField%interp%Evaluate(tx, ty, 0, 0, tfval)
+            ! tfval = fieldtracer%Evaluate(tx, ty)
+            dtfval = tfval(2:) - tfval(1:size(tfval)-1)
+
+            ! Determine length fraction that is non-monotonous
+            if (tfval(1) > tfval(size(tfval))) then 
+                ! Decreasing, set edge lengths to zero where they
+                ! are aligned
+                where (dtfval >= 0.0_R8) dl = 0.0_R8
+            else
+                ! Increasing, set edge lengths to zero where they
+                ! are aligned
+                where (dtfval <= 0.0_R8) dl = 0.0_R8
+            end if
+            frac(1) =  abs((maxval(tfval) - minval(tfval))/abs(tfval(1) - tfval(size(tfval))))
+            if (frac(1) - 1.0_R8 > 1e-2) then 
+                keepind(i) = .false. 
+            end if  
+            deallocate(tfval)
+
+        end do 
+
 
         ! Introduce contours in topomesh
         do i = 1, size(allc)
@@ -7976,6 +8049,7 @@ module ggmod_topology2D
         end if
 
         ! Extract vessel faces (has to be two or zero)
+        allocate(radialbndf(count(face%type(tuberadface) == TMfacebndID)))
         radialbndf = pack(tuberadface, face%type(tuberadface) == TMfacebndID)
 
         ! Sanity checks
@@ -7994,6 +8068,7 @@ module ggmod_topology2D
 
         ! Orden the faces of the tube
         tubefaces = GetClosedPolygonFromTopomeshFaces(topomesh, [radialbndf, allhf, alllf])
+            
 
         ! Extract (sorted) separatrix faces - need to flip one of the two
         ! to have them oriented in the same direction
@@ -8345,24 +8420,30 @@ module ggmod_topology2D
         do i = 1, size(mergevert)
             ! Get faces of vertex
             tvf = topomesh%vert%GetFace(mergevert(i))
+            
+            if (topomesh%vert%type(mergevert(i)) == TMvertexsaddleID) then 
+                ! Saddle point vertex: need to remove non-aligned 
+                ! boundaries that are part of the tube only
+                where (istuberadface(tvf)) remf(tvf) = .true. 
 
-            ! Check if it has a non-aligned face in the current tube 
-            ! and a non-aligned face in the neighbouring tube. If so, 
-            ! don't remove the vertex or it's non-aligned faces
-            allocate(tvfna(0))
-            do j = 1, size(tvf)
-                if (any(topomesh%face%type(tvf(j)) == TMfacenonalignedID)) then 
-                    tvfna = [tvfna, tvf(j)]
+            else ! 'regular' vertex                
+                ! Check if it has a non-aligned face in the current tube 
+                ! and a non-aligned face in the neighbouring tube. If so, 
+                ! don't remove the vertex or it's non-aligned faces
+                allocate(tvfna(0))
+                do j = 1, size(tvf)
+                    if (any(topomesh%face%type(tvf(j)) == TMfacenonalignedID)) then 
+                        tvfna = [tvfna, tvf(j)]
+                    end if 
+                end do 
+                if (any(istuberadface(tvfna)) .and. any(.not. istuberadface(tvfna))) then 
+                    ! Don't delete this vertex and faces
+                    remv(mergevert(i)) = .false.
+                    remf(tvfna) = .false. 
                 end if 
-            end do 
-            if (any(istuberadface(tvfna)) .and. any(.not. istuberadface(tvfna))) then 
-                ! Don't delete this vertex and faces
-                remv(mergevert(i)) = .false.
-                remf(tvfna) = .false.
+                ! Housekeeping
+                deallocate(tvfna)
             end if 
-
-            ! Housekeeping
-            deallocate(tvfna)
         end do
 
         ! Remove faces
@@ -8652,7 +8733,8 @@ module ggmod_topology2D
         type(TopomeshOptionsUDT), intent(in)    :: options
 
         ! Auxiliary
-        integer(I8)                             :: tf, ind
+        integer(I8)                             :: tf, ind, indstart(1:2), &
+            indend(1:2)
         integer(I8), allocatable, dimension(:)  :: tracetubes, tubeind, &
             tubef, temps1, temps2, tubefID, sortind, faceind, tracefaces, &
             tubecell, tempind
@@ -8664,7 +8746,7 @@ module ggmod_topology2D
             tempy, temps1r, temps2r, xint, yint, newx, newy
         logical                                 :: isstartlf, wasfound
         logical, allocatable, dimension(:)      :: tracehf, tracelf, &
-            tracec, keepind, remf, isincellpol
+            tracec, keepind, remf, isincellpol, istubeendface
         type(ContourUDT), allocatable           :: allc(:), tempc(:)
         type(PolygonUDT)                        :: cellpol
         type(PolygonUDT), allocatable           :: allpc(:)
@@ -8916,12 +8998,13 @@ module ggmod_topology2D
 
         ! For open contours, check which parts to keep (only parts that 
         ! intersect with the tube faces)
-        !$omp parallel do if (.not. omp_in_parallel()) & 
+        !$omp parallel do if (.not. omp_in_parallel() .and. .false.) & 
         !$omp default(none) &
         !$omp private(i, j, tubef, s2r, tubefID, xint, yint, tempx, &
         !$omp tempy, temps1, temps2, temps1r, temps2r, sortind, keepind, &
         !$omp ind, wasfound, tubecell, xcrda, ycrda, cellpol, cc, &
-        !$omp isincellpol, newx, newy, tempind) &
+        !$omp isincellpol, newx, newy, tempind, istubeendface, indstart, &
+        !$omp indend) &
         !$omp shared(topomesh, tubeind, allc, faceind)
         do i = 1, size(allc)
             ! Get tube faces
@@ -8945,6 +9028,9 @@ module ggmod_topology2D
                     call Write2DCoordinateData(allc(i)%x, allc(i)%y, 'splitTMTubes_contour')
                 elseif (size(tempx) > 1) then 
                     ! Print warning - unexpected
+                    !$omp critical
+                    call WriteTopologicalMesh(topomesh, 'topomesh_multipleintersect', .false.)
+                    !$omp end critical
                     print *, 'SplitTMTubesTA: traced ' // & 
                         'contour intersects multiple times with one of the radial ' // & 
                         'faces of tube ', tubeind(i), ', results may be unexpected'
@@ -8981,7 +9067,7 @@ module ggmod_topology2D
                 ! any vertices of the contour segment (except start/end) 
                 ! are inside the cell polygon. 
 
-                ! Checks
+                ! Checks 
                 if ((s2r(1) /= 0.0_R8) .or. (s2r(size(s2r)) /= size(allc(i)%x)-1)) then 
                     ! Unexpected
                     call gdErrorHandler('SplitTMTubesTA: '  // &
@@ -8995,57 +9081,107 @@ module ggmod_topology2D
                     tubecell(1), xcrda, ycrda)
                 call cellpol%Construct(xcrda%Get(), ycrda%Get())
 
-                ! Loop over all segments
-                cc = 0
-                wasfound = .false. 
-                do j = 1, size(s2r)-1
-                    ! Check if this segment should be considered
-                    if (((tubefID(j) == tubef(1)) .and. (tubefID(j+1) == tubef(2))) .or. &
-                        ((tubefID(j) == tubef(2)) .and. (tubefID(j+1) == tubef(1)))) then 
-                            
-                        ! Update the counter
-                        cc = cc + 1
+                ! Determine the two segments
+                istubeendface = tubefID == tubef(1) .or. tubefID == tubef(size(tubef))
+                if (istubeendface(1) .or. istubeendface(size(tubefID))) then 
+                    ! Not yet verified
+                    print *, 'SplitTMTubesTA: code not yet verified'
 
-                        ! Extract the segment coordinates without end points
-                        tempind = [(k, k = 1, size(allc(i)%x))]
-                        tempind = pack(tempind, (tempind > s2r(j)+1.0_R8) .and. &
-                            (tempind < s2r(j+1)+1.0_R8))
-                        tempx = [allc(i)%x(tempind)]
-                        tempy = [allc(i)%y(tempind)]
-
-                        ! Check sizes
-                        if (size(tempx) == 0) then 
-                            ! Need to refine a bit
-                            print *, 'SplitTMTubesTA: closed contour segment ' // & 
-                                'does not have any vertices in between, attempting ' // & 
-                                'to refine (results may be inaccurate...)'
-                            tempx = real([(k, k = 0, 3)], kind=R8)/3.0_R8*(xint(j+1) - xint(j)) + xint(j)
-                            tempy = real([(k, k = 0, 3)], kind=R8)/3.0_R8*(yint(j+1) - yint(j)) + yint(j)
-                            tempx = tempx(2:size(tempx)-1)
-                            tempy = tempy(2:size(tempy)-1)
-                        end if 
-
-                        ! Check if there are any vertices in the cell polygon
-                        call Inpolygon(cellpol, tempx, tempy, isincellpol)
-                        if (any(isincellpol)) then 
-                            ! Check if already found a segment
-                            if (wasfound) then 
-                                call gdErrorHandler('SplitTMTubesTA: ' // & 
-                                    'both segments appear to be located ' // &
-                                    'inside of tube, unexpected')
-                            end if 
-                            wasfound = .true.
-                            newx = [xint(j), tempx, xint(j+1)] 
-                            newy = [yint(j), tempy, yint(j+1)]
-                        end if 
+                    ! Should be start and end
+                    if (.not. istubeendface(1) .or. .not. istubeendface(size(tubefID))) then 
+                        ! Should be technically impossible?
+                        call gdErrorHandler('SplitTMTubesTA: first ' // & 
+                            'and last face are the same but not ' // & 
+                            'according to istubeendface, weird')
                     end if
+
+                    ! Set these to false for later
+                    istubeendface([1, size(tubefID)]) = .false. 
+
+                    ! First segment
+                    indstart(1) = 1
+                    indend(1) = findloc(istubeendface, .true., 1, back=.false.)
+                    
+                    ! Second segment
+                    indstart(2) = indend(1)
+                    indend(2) = size(tubefID)
+
+                elseif (count(istubeendface) >= 2) then 
+
+                    ! First segment 
+                    ind = findloc(istubeendface, .true., 1, back=.false.)
+                    indstart(1) = ind 
+                    where (tubefID == tubefID(ind)) istubeendface = .false. ! set all these to false
+                    istubeendface(ind) = .false. 
+                    ind = findloc(istubeendface, .true., 1, back=.false.)
+                    if (ind == 0) then 
+                        ! No end faces found - unexpected
+                        call WriteTopologicalMesh(topomesh, 'topomesh_error')
+                        call Write2DCoordinateData(allc(i)%x, allc(i)%y, 'splitTMTubes_contour')
+                        call gdErrorHandler('SplitTMTubesTA: ' // & 
+                            'could not find contour part that intersects with ' // & 
+                            'all tube faces in the right order')
+                    end if 
+                    indend(1) = ind 
+
+                    ! Second segment - simply 'reverse' of other two
+                    indstart(2) = indend(1)
+                    indend(2) = indstart(1)
+                else
+                    ! Not enough intersections found, unexpected
+                    call WriteTopologicalMesh(topomesh, 'topomesh_error')
+                    call Write2DCoordinateData(allc(i)%x, allc(i)%y, 'splitTMTubes_contour')
+                    call gdErrorHandler('SplitTMTubesTA: ' // & 
+                        'could not find contour part that intersects with ' // & 
+                        'all tube faces in the right order')
+                end if 
+
+                wasfound = .false.
+                do j = 1, 2 
+                    ! Extract the segment coordinates without end points
+                    tempind = [(k, k = 1, size(allc(i)%x))]
+                    if (indstart(j) < indend(j)) then 
+                        tempind = pack(tempind, (tempind > s2r(indstart(j))+1.0_R8) .and. &
+                            (tempind < s2r(indend(j))+1.0_R8))
+                    else
+                        tempind = [pack(tempind, (tempind > s2r(indstart(j))+1.0_R8)), &
+                            pack(tempind, (tempind < s2r(indend(j))+1.0_R8))]
+                    end if 
+                    tempx = [allc(i)%x(tempind)]
+                    tempy = [allc(i)%y(tempind)]
+
+                    ! Check sizes
+                    if (size(tempx) == 0) then 
+                        ! Need to refine a bit
+                        print *, 'SplitTMTubesTA: closed contour segment ' // & 
+                            'does not have any vertices in between, attempting ' // & 
+                            'to refine (results may be inaccurate...)'
+                        tempx = real([(k, k = 0, 3)], kind=R8)/3.0_R8*(xint(j+1) - xint(j)) + xint(j)
+                        tempy = real([(k, k = 0, 3)], kind=R8)/3.0_R8*(yint(j+1) - yint(j)) + yint(j)
+                        tempx = tempx(2:size(tempx)-1)
+                        tempy = tempy(2:size(tempy)-1)
+                    end if 
+
+                    ! Check if there are any vertices in the cell polygon
+                    call Inpolygon(cellpol, tempx, tempy, isincellpol)
+                    if (any(isincellpol)) then 
+                        ! Check if already found a segment
+                        if (wasfound) then 
+                            call gdErrorHandler('SplitTMTubesTA: ' // & 
+                                'both segments appear to be located ' // &
+                                'inside of tube, unexpected')
+                        end if 
+                        wasfound = .true.
+                        newx = [xint(indstart(j)), tempx, xint(indend(j))] 
+                        newy = [yint(indstart(j)), tempy, yint(indend(j))]
+                    end if 
                 end do 
 
                 ! Sanity check: should've found two segments
-                if (cc /= 2) then 
-                    call gdErrorHandler('SplitTMTubesTA: closed contour ' // & 
-                        'did not have two segments as expected, this may be a bug')
-                end if 
+                !if (cc /= 2) then 
+                !    call gdErrorHandler('SplitTMTubesTA: closed contour ' // & 
+                !        'did not have two segments as expected, this may be a bug')
+                !end if 
 
                 ! Sanity check: should've found a segment that lies within
                 ! the polygon cell
@@ -15315,6 +15451,45 @@ module ggmod_topology2D
         end if 
     end function
 
+    function GetTMVertFaceNeigInclude(vert, i, tf, included) result(res)
+
+        ! Description
+        !============
+        ! Return the 'left' and 'right' neighbouring faces for vertex tv and
+        ! current face tf. If the face is not found, fn is empty. Otherwise, fn is
+        ! a 1-by-2 integer array containing the face indices. Here, 
+        ! we only consider faces that are included (i.e. included(i) = .true.)
+
+        ! Declare variables
+        !==================
+        ! Arguments
+        integer(I8), intent(in)     :: i, tf 
+        class(TopomeshVertUDT)      :: vert 
+        integer(I8), allocatable    :: res(:)
+        logical, intent(in)         :: included(:)
+
+        ! Auxiliary
+        integer(I8)                     :: tfind
+        integer(I8), allocatable        :: tvf(:), tvfe(:)
+
+        ! Get vertex faces
+        tvf = GetTMVertFace(vert, i)
+
+        ! Remove any excluded faces
+        tvf = pack(tvf, included(tvf))
+
+        ! Find where this face is located
+        tfind = findloc(tvf, tf, 1)
+
+        ! Find the neighbours 
+        if (tfind == 0) then 
+            allocate(res(0))
+        else
+            tvfe = [tvf(size(tvf)), tvf, tvf(1)]
+            res = [tvfe(tfind), tvfe(tfind+2)]
+        end if 
+    end function
+
     function AreTMFacesAdjacent(face, f1, f2) result(res)
 
         ! Description
@@ -15676,9 +15851,11 @@ module ggmod_topology2D
 
         ! Description
         !============
-        ! This function returns the vertex indices that are strike 
-        ! points. Strike points are defined as boundary points of which
-        ! at least one face is a separatrix segment.
+        ! This function returns the vertex indices that are strike
+        ! points. Strike points are boundary points on a connected
+        ! separatrix component that contains an X-point. A disconnected
+        ! boundary-to-boundary contour at a separatrix flux value is not
+        ! a strike-point separatrix.
         
         ! Declare variables
         !==================
@@ -15687,35 +15864,73 @@ module ggmod_topology2D
         integer(I8), allocatable    :: ID(:)
 
         ! Auxiliary
-        integer(I8), allocatable, dimension(:)  :: tempID, tv
-        logical, allocatable, dimension(:)      :: temp
+        integer(I8), allocatable, dimension(:)  :: sepfaceIDs, &
+            facevertices, sepfaces, component, stack
+        logical, allocatable, dimension(:)      :: isstrikepoint, visited
+        logical                                 :: hassaddle
 
         ! Loop
-        integer(I8)                 :: i, j
+        integer(I8)                 :: i, j, k, l, currentv, ncomponent, &
+            nstack
 
         ! Get
         !====
         ! Find separatrix faces
-        tempID = topomesh%GetSeparatrixFaceIDs()
+        sepfaceIDs = topomesh%GetSeparatrixFaceIDs()
 
-        ! Check which separatrix faces have a boundary vertex
-        allocate(temp(topomesh%vert%ntot))
-        temp = .false. 
-        do i = 1, size(tempID)
-            ! Get face vertices
-            tv = topomesh%face%vert(tempID(i), :)
+        ! Traverse each connected separatrix component. Only boundary
+        ! vertices belonging to a component with a saddle are strike
+        ! points.
+        allocate(isstrikepoint(topomesh%vert%ntot), &
+            visited(topomesh%vert%ntot), component(topomesh%vert%ntot), &
+            stack(topomesh%vert%ntot))
+        isstrikepoint = .false.
+        visited = .false.
+        do i = 1, size(sepfaceIDs)
+            facevertices = topomesh%face%vert(sepfaceIDs(i), :)
+            if (visited(facevertices(1))) cycle
 
-            ! Check
-            do j = 1, size(tv)
-                if (topomesh%vert%type(tv(j)) == TMvertexbndID) then 
-                    temp(tv(j)) = .true.
-                end if 
-            end do 
-        end do 
+            nstack = 1
+            stack(nstack) = facevertices(1)
+            visited(facevertices(1)) = .true.
+            ncomponent = 0
+            hassaddle = .false.
+
+            do while (nstack > 0)
+                currentv = stack(nstack)
+                nstack = nstack - 1
+                ncomponent = ncomponent + 1
+                component(ncomponent) = currentv
+                if (topomesh%vert%type(currentv) == &
+                    TMvertexsaddleID) hassaddle = .true.
+
+                sepfaces = topomesh%vert%GetFace(currentv)
+                sepfaces = pack(sepfaces, &
+                    topomesh%face%type(sepfaces) == TMfacesepID)
+                do k = 1, size(sepfaces)
+                    facevertices = topomesh%face%vert(sepfaces(k), :)
+                    do l = 1, size(facevertices)
+                        if (.not. visited(facevertices(l))) then
+                            nstack = nstack + 1
+                            stack(nstack) = facevertices(l)
+                            visited(facevertices(l)) = .true.
+                        end if
+                    end do
+                end do
+            end do
+
+            if (hassaddle) then
+                do k = 1, ncomponent
+                    currentv = component(k)
+                    if (topomesh%vert%type(currentv) == &
+                        TMvertexbndID) isstrikepoint(currentv) = .true.
+                end do
+            end if
+        end do
 
         ! Get indices
-        allocate(ID(count(temp)))
-        ID = pack([(j, j = 1, topomesh%vert%ntot)], temp)
+        allocate(ID(count(isstrikepoint)))
+        ID = pack([(j, j = 1, topomesh%vert%ntot)], isstrikepoint)
 
     end function
 
@@ -16038,10 +16253,10 @@ module ggmod_topology2D
 
         ! Auxiliary
         logical                                 :: issinglenull, &
-            isdoublenull, islinear
+            isdoublenull, islinear, islimiter
         integer(I8)                             :: nxp, nop, nwgc, nsp, &
-            ncc
-        integer(I8), allocatable, dimension(:)  :: xp, op, wgc, sp, cc
+            ncc, ntp
+        integer(I8), allocatable, dimension(:)  :: xp, op, wgc, sp, cc, tp
 
         ! Initialize
         !===========
@@ -16060,6 +16275,10 @@ module ggmod_topology2D
         sp = topomesh%GetStrikePointIDs()
         nsp = size(sp)
 
+        ! Closed contour tangency points
+        tp = topomesh%GetClosedContourTangencyPointIDs()
+        ntp = size(tp)
+
         ! Get all wide grid cells
         wgc = topomesh%GetWideGridCellIDs()        
         nwgc = size(wgc)
@@ -16072,13 +16291,26 @@ module ggmod_topology2D
         issinglenull = .true.
         isdoublenull = .true.
         islinear     = .true. 
+        islimiter    = .true.
 
         ! Linear case
         !============
         ! X-point and O-point checks
-        if (nxp /= 0 .or. nop /= 0) then 
+        if (nxp /= 0 .or. nop /= 0 .or. ntp /= 0 .or. ncc /= 0) then
             islinear = .false. 
         end if 
+
+        ! Limiter case
+        !=============
+        ! A limiter mesh has no X/O points, but it does have closed-flux
+        ! core topology. In practice this appears either as closed-contour
+        ! tangency points, or as core cells bounded by the core flux surface.
+        if (nxp /= 0 .or. nop /= 0) then
+            islimiter = .false.
+        end if
+        if (ntp == 0 .and. ncc == 0) then
+            islimiter = .false.
+        end if
 
         ! Single null
         !============        
@@ -16131,13 +16363,15 @@ module ggmod_topology2D
         ! Determine flag
         !===============
         ! Sanity checks
-        if (count([issinglenull, isdoublenull, islinear]) > 1) then 
+        if (count([issinglenull, isdoublenull, islinear, islimiter]) > 1) then
             ! Probably we missed something in the definition then
             print *, 'IdentifyTopologicalMeshType: multiple topologies ' // & 
                 'appear valid, this is likely a bug. Setting flag to ' // & 
                 'general flag...'
         elseif (islinear) then 
             TMlabel = TMTopL
+        elseif (islimiter) then
+            TMlabel = TMTopLM
         elseif (issinglenull) then 
             TMlabel = TMTopSN
         elseif (isdoublenull) then 
@@ -17062,56 +17296,9 @@ module ggmod_topology2D
             ! Loop 
             !=====
             do while (.true.)
-
-                ! First, check if we can simply continue without needing
-                ! to check the turndirection
-                vertface = vert%GetFace(tv)
-                vertface = pack(vertface, (vertface /= tf .and. &
-                    considerface(vertface)) .and. (fc(vertface) > 0))
-                if (size(vertface) == 1) then 
-                    ! Face found, add and skip the rest of the loop
-                    nf = vertface(1)
-                    nfv = face%vert(nf, :)
-                    istfv = nfv == tv
-                    if (.not.any(istfv)) then 
-                        ! Current vertex is not found in the next face, this should
-                        ! not be possible
-                        call gdErrorHandler('GetClosedPolygonFromTopomeshFaces: ' // & 
-                            'next face does not have current vertex, ' // & 
-                            'check input')
-                    end if 
-                    if (all(istfv)) then 
-                        ! Next face is a face that starts and ends in the same
-                        ! vertex - not supported
-                        call gdErrorHandler('GetClosedPolygonFromTopomeshFaces: ' // & 
-                            'face detected with same start and end vertex, ' // & 
-                            'not supported')
-                    end if 
-                    
-                    ! Add and update
-                    tcf = [tcf, nf]
-                    tcv = [tcv, tv]
-                    tf = nf
-                    if (.not. istfv(1)) then 
-                        tv = nfv(1)
-                    else
-                        tv = nfv(2)
-                    end if 
-                    
-                    ! Update counter
-                    fc(tf) = fc(tf) - 1
-
-                    ! Check exit condition
-                    if ((startface == nf) .and. (tv == startvert)) then 
-                        exit
-                    end if 
-
-                    ! Skip rest
-                    cycle
-                end if 
                 
                 ! Get neighbouring faces in correct order
-                faceneig = GetTMVertFaceNeig(vert, tv, tf)
+                faceneig = GetTMVertFaceNeigInclude(vert, tv, tf, considerface)
                         
                 ! Sanity checks
                 if (size(faceneig) == 0) then 
@@ -17229,6 +17416,10 @@ module ggmod_topology2D
                 exit
             end if
         end do  
+
+        if (size(sortedfaces) == 0) then 
+            call WriteTopologicalMesh(topomesh, 'topomesh_emptytubefaces', .false.)
+        end if 
 
         ! Housekeeping
         !=============

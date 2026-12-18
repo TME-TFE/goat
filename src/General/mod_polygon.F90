@@ -401,7 +401,8 @@ module mod_polygon
     end subroutine
 
     ! Construct starting from unsorted array of edges
-    subroutine ConstructPolygonSetFromEdges(polygonset, edges, x, y)
+    subroutine ConstructPolygonSetFromEdges(polygonset, edges, x, y, &
+        extralabels_opt)
 
         ! Description
         !============
@@ -411,23 +412,27 @@ module mod_polygon
         ! The vertex indices of the edges will be stored as labels in 
         ! the polygon structure.
 
+        ! Note: optionally, additional vertex labels may be parsed, 
+        ! which should also be the same (row) size as x
+
         ! Declare variables
         !==================
         ! Arguments
         class(PolygonSetUDT)        :: polygonset 
         integer(I8), intent(in)     :: edges(:, :)
         real(R8), intent(in)        :: x(:), y(:)
+        integer(I8), intent(in), optional   :: extralabels_opt(:, :)
 
         ! Auxiliary
         integer(I8)                 :: ne, np, tempne
         integer(I8), allocatable    :: sortindex(:), sortededges(:, :), &
             tempedges(:, :), tempvert(:), ps(:), pe(:), &
-            templabels(:, :)
+            templabels(:, :), extralabels(:, :)
 
         logical, allocatable        :: ispolygonstart(:), isbranchingpolygon(:)
 
         ! Loop
-        integer(I8)                 :: i, k
+        integer(I8)                 :: i, j, k
 
         ! Initialize
         !===========
@@ -439,6 +444,11 @@ module mod_polygon
 
         ! Unpack
         ne = size(edges, 1)
+        if (present(extralabels_opt)) then 
+            extralabels = extralabels_opt 
+        else
+            allocate(extralabels(size(x), 0))
+        end if 
 
         ! Allocate
         allocate(sortindex(ne), ispolygonstart(ne), isbranchingpolygon(ne))
@@ -477,8 +487,11 @@ module mod_polygon
                 tempvert)
 
             ! Set labels as vertex indices
-            allocate(templabels(tempne+1, 1))
+            allocate(templabels(tempne+1, 1 + size(extralabels, 2)))
             templabels(:, 1) = tempvert
+            do j = 1, size(extralabels, 2)
+                templabels(:, j+1) = extralabels(tempvert, j)
+            end do 
 
             ! Construct polygon
             call polygonset%polygons(i)%Construct(x(tempvert), &
@@ -906,16 +919,17 @@ module mod_polygon
             polygonlevels
 
         ! Auxiliary
-        integer(I8)                 :: orientation, nv
+        integer(I8)                 :: orientation, nv, ind, indp1, indp2
 
         real(R8), allocatable       :: polygonarea(:), ipx(:), ipy(:), &
             yf(:), dx(:), jpx(:), jpy(:)   
 
+        logical                     :: ispointintersection
         logical, allocatable        :: inpolygonmatrix(:, :), jini(:), &
             iinj(:), ispolygonfound(:), doflip(:), dopolyg(:)
 
         ! Loop
-        integer(I8)                 :: i, j 
+        integer(I8)                 :: i, j, k
 
         ! Initialize
         !===========
@@ -999,27 +1013,15 @@ module mod_polygon
                 allocate(jpx(nvj), jpy(nvj))
 
                 ! Get next polygon coordinates
-                jpx = p(j)%x
-                jpy = p(j)%y
+                jpx = p(j)%x(p(j)%vert) 
+                jpy = p(j)%y(p(j)%vert) 
 
                 ! Check if in polygon
                 call p(i)%inpolygon(jpx, jpy, jini)
                 call p(j)%inpolygon(ipx, ipy, iinj)
 
                 ! Sanity checks
-                if ((.not. all(jini) .and. (.not. all(.not. jini))) .or. &
-                     (.not. all(iinj) .and. (.not. all(.not. iinj))) ) then 
-                    ! Some polygons are only partly in another polygon. This would
-                    ! indicate intersections between closed polygons, which is not
-                    ! supported (and should in fact already be flagged above).
-                    ! Call warning handler and exit
-                    call PolygonWarningHandler(&
-                        'OrientNestedClosedPolygons: when sorting ' // &
-                        ' polygons, some polygons seem to ' // &
-                        'intersect. Returning...')
-                    flag = 2
-                    return 
-                end if
+                ispointintersection = .false. 
                 if (all(jini) .and. all(iinj)) then 
                     ! Coinciding polygons - also not supported
                     call PolygonWarningHandler(&
@@ -1029,12 +1031,93 @@ module mod_polygon
                     flag = 3
                     return 
                 end if
+                if ((.not. all(jini) .and. (.not. all(.not. jini))) .or. &
+                     (.not. all(iinj) .and. (.not. all(.not. iinj))) ) then 
+                    ! Some polygons are only partly in another polygon. 
+                    ! Need to do additional checks, since polygons 
+                    ! touching in one point would be possible to orient,
+                    ! but not polygons that are actually intersecting
+                    ! in (at least two) edges are not (one intersection
+                    ! in an edge should be impossible since both
+                    ! polygons are closed). Note: if the intersection
+                    ! is exactly in a point, then the inpolygon routine
+                    ! may have failed and output of jini/iinj may be 
+                    ! inconsistent...
+                    
+                    indp1 = 0 
+                    indp2 = 0
+                    ind = 0
+                    if (count(jini(1:p(j)%ne)) == 1) then  ! skip end point: is the same as start point because closed polygon
+                        ind = p(j)%vert(findloc(jini, .true., dim=1))
+                        indp1 = i
+                        indp2 = j 
+                    elseif (count(.not. jini(1:p(j)%ne)) == 1) then
+                        ind = p(j)%vert(findloc(.not. jini, .true., dim=1))
+                        indp1 = i
+                        indp2 = j 
+                    elseif (count(iinj(1:p(i)%ne)) == 1) then
+                        ind = p(i)%vert(findloc(iinj, .true., dim=1))
+                        indp1 = j
+                        indp2 = i
+                    elseif (count(.not. iinj(1:p(i)%ne)) == 1) then
+                        ind = p(i)%vert(findloc(.not. iinj, .true., dim=1))
+                        indp1 = j
+                        indp2 = i
+                    end if 
+                    if (indp1 /= 0 .and. indp2 /= 0 .and. ind /= 0) then 
+                        do k = 1, p(indp1)%nv ! will only take first point, not last point as it is the same
+                            if (p(indp1)%x(k) == p(indp2)%x(ind) .and. &
+                                p(indp1)%y(k) == p(indp2)%y(ind)) then 
+                                ispointintersection = .true.
+
+                                ! Ensure consistency of iinj and jini: vertices that overlap should be true in both arrays
+                                if (indp1 == i) then 
+                                    jini(ind) = .true. 
+                                    iinj(k) = .true. 
+                                else
+                                    jini(k) = .true. 
+                                    iinj(ind) = .true. 
+                                end if 
+
+                            end if 
+                        end do 
+                    end if  
+
+                    ! Ensure first and last point are the same value since 
+                    ! they're the same vertex. Also, only the first value is changed
+                    ! so this is the reference one. 
+                    jini(size(jini)) = jini(1)
+                    iinj(size(iinj)) = iinj(1)
+                    
+                    
+                    if (ispointintersection) then 
+                        ! Print message
+                        print *,'OrientNestedClosedPolygons: point ' // & 
+                            'intersection detected between polygons, ' // & 
+                            'continuing...'
+                    else
+                        call PolygonWarningHandler(&
+                            'OrientNestedClosedPolygons: when sorting ' // &
+                            ' polygons, some polygons seem to ' // &
+                            'intersect. Returning...')
+                        flag = 2
+                        return 
+                    end if 
+                end if
 
                 ! Add to matrix
-                if (all(jini)) then 
-                    inpolygonmatrix(i, j) = .true.
-                elseif (all(iinj)) then 
-                    inpolygonmatrix(j, i) = .true.
+                if (any(jini)) then 
+                    if (count(jini) > count(iinj)) then ! generalized to deal with point intersections
+                        inpolygonmatrix(i, j) = .true.
+                    elseif (count(jini) < count(iinj)) then ! if equal: not in each other, builds on jini and iinj being consistent - fixed above
+                        inpolygonmatrix(j, i) = .true.
+                    end if 
+                elseif (any(iinj)) then 
+                    if (count(iinj) > count(jini)) then ! generalized to deal with point intersections
+                        inpolygonmatrix(j, i) = .true.
+                    elseif (count(iinj) < count(jini)) then ! if equal: not in each other, builds on jini and iinj being consistent - fixed above
+                        inpolygonmatrix(i, j) = .true.
+                    end if 
                 end if 
 
                 !    Housekeeping
@@ -2707,25 +2790,8 @@ module mod_polygon
         call polygon%SelfIntersections(x, y, s1, s2)
 
         if (size(x) > 0) then 
-            ! Self-intersections found, need to check 
-            if (size(x) > 1) then 
-                isselfintersecting = .true. 
-            else 
-                ! Additional check on closure
-                if (polygon%isclosed) then 
-                    if ( (s1(1) .ne. 1) .and. (s2(1) .ne. 1) ) then
-                        ! Something wrong here, this shouldn't be happening
-                        call PolygonErrorHandler('SelfIntersections: ' &
-                            // 'closed polygon with single ' &
-                            // 'intersection that is not on end ' &
-                            // 'points detected - chck input')
-                    end if 
-                    ! Otherwise, do nothing - closed polygons are 
-                    ! not considered self-intersecting
-                else
-                    isselfintersecting = .true. 
-                end if 
-            end if
+            ! Self-intersections found
+            isselfintersecting = .true. 
         end if 
 
     end function
@@ -4468,7 +4534,7 @@ module mod_polygon
             temps2(:)
 
         ! Loop
-        integer(I8)                             :: i, j 
+        integer(I8)                             :: i, j, jend
 
         ! Initialize
         !===========
@@ -4509,7 +4575,7 @@ module mod_polygon
         ! Compute intersections
         !======================
         ! Loop over the edges of the polygon
-        do i = 2, ne-2 
+        do i = 2, ne-2 ! skip first edge, dealt with separately
             ! Get coordinates of this edge
             xei1 = xp(edges(i, 1))
             yei1 = yp(edges(i, 1))
@@ -4518,7 +4584,7 @@ module mod_polygon
 
             ! Loop over remaining polygon segments, but skip 
             ! neighbouring edges 
-            do j = i+3, ne 
+            do j = i+2, ne 
                 ! Get coordinates of this edge
                 xej1 = xp(edges(j, 1))
                 yej1 = yp(edges(j, 1))
@@ -4548,22 +4614,30 @@ module mod_polygon
             end do 
         end do 
 
-        ! If the polygon is not closed, check the last edge and first 
-        ! edge
+        ! Deal with the first edge for closed and open polygons
         if (.not. polygon%isclosed) then 
-            i = 1
-            j = ne 
-            xei1 = xp(edges(i, 1))
-            yei1 = yp(edges(i, 1))
-            xei2 = xp(edges(i, 2))
-            yei2 = yp(edges(i, 2))
+            jend = ne 
+        else
+            jend = ne-1
+        end if 
+        i = 1
+        ! Get coordinates of this edge
+        xei1 = xp(edges(i, 1))
+        yei1 = yp(edges(i, 1))
+        xei2 = xp(edges(i, 2))
+        yei2 = yp(edges(i, 2))
+
+        ! Loop over the remaining edges
+        do j = i+2, jend 
+            ! Get coordinates of this edge
             xej1 = xp(edges(j, 1))
             yej1 = yp(edges(j, 1))
             xej2 = xp(edges(j, 2))
             yej2 = yp(edges(j, 2))
+            
+            ! Compute intersections
             call SegmentIntersections(xi, yi, xei1, yei1, xei2, yei2, &
                 xej1, yej1, xej2, yej2) 
-            
             
             ! Check if there is an intersection 
             if (.not. isnan(xi)) then  
@@ -4580,40 +4654,8 @@ module mod_polygon
                 tempy(counter) = yi 
                 temps1(counter) = i 
                 temps2(counter) = j 
-            end if
-
-            if (ne > 3) then 
-                j = 3 
-                xei1 = xp(edges(i, 1))
-                yei1 = yp(edges(i, 1))
-                xei2 = xp(edges(i, 2))
-                yei2 = yp(edges(i, 2))
-                xej1 = xp(edges(j, 1))
-                yej1 = yp(edges(j, 1))
-                xej2 = xp(edges(j, 2))
-                yej2 = yp(edges(j, 2))
-                call SegmentIntersections(xi, yi, xei1, yei1, xei2, yei2, &
-                    xej1, yej1, xej2, yej2) 
-                
-                
-                ! Check if there is an intersection 
-                if (.not. isnan(xi)) then  
-                    ! Intersection found, add
-                    counter = counter + 1
-                    if (counter > size(tempx)) then 
-                        ! Extend
-                        tempx = [tempx, 0*tempx]
-                        tempy = [tempy, 0*tempy]
-                        temps1 = [temps1, 0*temps1]
-                        temps2 = [temps2, 0*temps2]
-                    end if 
-                    tempx(counter) = xi 
-                    tempy(counter) = yi 
-                    temps1(counter) = i 
-                    temps2(counter) = j 
-                end if  
             end if 
-        end if 
+        end do 
             
 
         ! Add to output

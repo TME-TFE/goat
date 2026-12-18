@@ -954,6 +954,13 @@ module goatmod_userinput
         !                       structure labels (as specified in the   
         !                       input structure file) at which refinement
         !                       should be done 
+        ! - refLBp(x, y, d, Lmin, Lmax) Allows to specify distribution
+        !       functions for poloidal refinement at arbitrary points in
+        !       the domain (same points and decay lengths used for Lmin 
+        !       and Lmax, but Lmin/Lmax value may differ at points). 
+        !       Each point k is specified by coordinates x(k), y(k) and
+        !       decay length d(k) (desired Lmin(k), Lmax(k))
+        !                       
 
         
         ! - refBLncstructure    number
@@ -988,7 +995,8 @@ module goatmod_userinput
         ! Label translation options:
         !   - structurebasedlabels:     base labels on structure IDs 
         !   - forceSOLPStopology:       force certain topology for region translation etc
-        !   - SOLPStopology:            desired topology ('linear','single_null', 'double_null')
+        !   - SOLPStopology:            desired topology ('general', 'linear',
+        !                               'limiter', 'single_null', 'double_null')
 
         ! Diagnostics
         ! - dogriddiagnostics   run grid diagnostics. Will be time consuming!
@@ -1021,7 +1029,8 @@ module goatmod_userinput
             vdpdval, refLBLminstructure, refLBLminvert, refLBLmaxstructure, &
             refLBLmaxvert, refLBdecaylengthstructure, refLBdecaylengthvert, &
             refBLdltarget, refBLdlvessel, radrefBLdlsp, vdrdx, vdrdy, &
-            vdrdd, vdrdval, refBLdlstructure
+            vdrdd, vdrdval, refBLdlstructure, refLBpx, refLBpy, refLBpd, &
+            refLBpLmin, refLBpLmax 
         character(:), allocatable   :: vdptype, vdpdtype, vdrtype, &
             vdrdtype, rembndtriacriterion, remfacescriterion, ggmethod, &
             cellconstructionmethod, TMcellgriddingorder, refmeth, vdpplftype, &
@@ -1178,11 +1187,14 @@ module goatmod_userinput
         options%QTtype                              = 'regular'
         options%split_out                           = .false.
         options%splittype                           = 'rad'
+        options%splittype_array                     = [1]
         options%n_split                             = 20
         options%n_split_array                       = [20]
         options%typeT                               = 'cutcell'
         options%rad_type                            = 1
+        options%rad_type_array                      = [1]
         options%pol_type                            = 1
+        options%pol_type_array                      = [1]
         options%dist_function_threshold_split       = 0.9
         options%dist_function_threshold_split_wall  = 0.6  
         
@@ -1532,7 +1544,10 @@ module goatmod_userinput
         allocate(options%refLBdecaylengthstructure(0), &
             options%refLBdecaylengthvert(0), options%refLBstructureIDs(0), &
             options%refLBvertIDs(0), options%refLBLminstructure(0), &
-            options%refLBLmaxstructure(0))
+            options%refLBLmaxstructure(0), options%refLBLminvert(0), &
+            options%refLBLmaxvert(0))
+        allocate(options%refLBpx(0), options%refLBpy(0), options%refLBpd(0), &
+            options%refLBpLmin(0), options%refLBpLmax(0))
         
         ! Radial refinement options
         options%radrefmeth         = 'no'   
@@ -2627,10 +2642,56 @@ module goatmod_userinput
         call ExtractOptionValueReal1D(fid, field, options%refLBLmaxstructure)
         field  = 'gg.ref.LB.decaylengthstructure'
         call ExtractOptionValueReal1D(fid, field, options%refLBdecaylengthstructure)
+        field  = 'gg.ref.LB.Lminvert'
+        call ExtractOptionValueReal1D(fid, field, options%refLBLminvert)
+        field  = 'gg.ref.LB.Lmaxvert'
+        call ExtractOptionValueReal1D(fid, field, options%refLBLmaxvert)
+        field  = 'gg.ref.LB.decaylengthvert'
+        call ExtractOptionValueReal1D(fid, field, options%refLBdecaylengthvert)
         field  = 'gg.ref.LB.structureIDs'   
         call ExtractOptionValueInteger1D(fid, field, options%refLBstructureIDs)
         field  = 'gg.ref.LB.vertIDs'   
         call ExtractOptionValueInteger1D(fid, field, options%refLBvertIDs)
+
+        field  = 'gg.ref.LB.points.x'
+        call ExtractOptionValueReal1D(fid, field, options%refLBpx)
+        field  = 'gg.ref.LB.points.y'
+        call ExtractOptionValueReal1D(fid, field, options%refLBpy)
+        field  = 'gg.ref.LB.points.d'
+        call ExtractOptionValueReal1D(fid, field, options%refLBpd)
+        field  = 'gg.ref.LB.points.Lmin'
+        call ExtractOptionValueReal1D(fid, field, options%refLBpLmin)
+        field  = 'gg.ref.LB.points.Lmax'
+        call ExtractOptionValueReal1D(fid, field, options%refLBpLmax)
+        
+        ! Every selected vessel structure or vertex requires a complete set
+        ! of refinement parameters. Mismatched arrays otherwise lead to
+        ! out-of-bounds access when the refinement distributions are built.
+        if (options%refLBdovessel) then
+            if (size(options%refLBstructureIDs) > 0) then
+                if ((size(options%refLBstructureIDs) /= &
+                    size(options%refLBLminstructure)) .or. &
+                    (size(options%refLBstructureIDs) /= &
+                    size(options%refLBLmaxstructure)) .or. &
+                    (size(options%refLBstructureIDs) /= &
+                    size(options%refLBdecaylengthstructure))) then
+                    call gdErrorHandler('ReadGGOptions: structureIDs, ' // &
+                        'Lminstructure, Lmaxstructure, and ' // &
+                        'decaylengthstructure must have equal sizes')
+                end if
+            end if
+            if (size(options%refLBvertIDs) > 0) then
+                if ((size(options%refLBvertIDs) /= &
+                    size(options%refLBLminvert)) .or. &
+                    (size(options%refLBvertIDs) /= &
+                    size(options%refLBLmaxvert)) .or. &
+                    (size(options%refLBvertIDs) /= &
+                    size(options%refLBdecaylengthvert))) then
+                    call gdErrorHandler('ReadGGOptions: vertIDs, Lminvert, ' // &
+                        'Lmaxvert, and decaylengthvert must have equal sizes')
+                end if
+            end if
+        end if
 
         ! Refinement options (radial)
         field = 'gg.radref.meth'

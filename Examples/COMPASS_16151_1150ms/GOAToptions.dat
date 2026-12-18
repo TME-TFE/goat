@@ -1,0 +1,611 @@
+VERSION 1.00.00
+#=========================================================================#
+#                                                                         #
+#                       GENERAL GOAT OPTIONS                              #
+#                                                                         #
+#=========================================================================#
+#-------------------------------------------------------------------------#
+#                          MAIN OPTIONS                                   #
+#-------------------------------------------------------------------------#
+# General options
+'goat.debug'                        '0'
+'goat.meth'                         'GG'
+
+# Input file locations 
+'goat.gridfilepath'                 'traduit_gg.out.b2us'
+'goat.magneticfieldfilepath'        'compass_equilx2.equ'
+'goat.structurefilepath'            'structure.dat'
+'goat.GDinputfilepath'              'GOAToptions.dat'
+
+# Output file locations 
+'goat.writefilepath'                'traduit_base_x1.0.out.b2us'  
+
+# Output options 
+'goat.write_final'                  '1'
+'goat.write_traduitb2us'            '1'
+'goat.write_b2agdat'                '1'
+'goat.write_Xpointdata'             '0'
+'goat.write_OMPdata'                '0'
+'goat.write_topologicaldata'        '1'
+
+# Switches to identify case
+'goat.vesselmode'                   '0'
+'goat.slab'                         '0'
+'goat.artificial_slab'              '0'
+
+# OMP/IMP
+'goat.OMP_r'                        '[0, 0]'
+'goat.OMP_z'                        '[0, 0]'
+'goat.IMP_r'                        '[0, 0]'
+'goat.IMP_z'                        '[0, 0]'
+
+#-------------------------------------------------------------------------#
+#                          INTERFACING OPTIONS                            #
+#-------------------------------------------------------------------------#
+# Face label mappings between GG (grid generator) and GD (grid deformation)
+# See Setgoat.m or InterfaceGAtoGD.m for a description of the GD 
+# face label mappings. 
+#'goat.GGtoGD.facelabelmappingGG'  '[1:23, 36:38, 25:27, 24, 28:35, 39:67, 68:70]'
+#'goat.GGtoGD.facelabelmappingGD'  '[5*23, 1*3, 1*3, 4*38, 5*3]'
+#'goat.GGtoGD.facelabelmappingGG' '[1, 2, 36:38, 47:49, 36:103, 104:106]'
+#'goat.GGtoGD.facelabelmappingGD' '[5, 5, 1*3, 1*3, 4*68, 5*3]'
+
+'goat.GGtoGD.facelabelsubfrom'   '[]'
+'goat.GGtoGD.facelabelsubto'     '[]'
+'goat.GGtoGD.facelabelmappingGG' '[1, 2, -43, -42, -44, -23, -24, -21, -25]'
+'goat.GGtoGD.facelabelmappingGD' '[1, 1, 3, 3, 3, 3, 3, 2, 2]'
+
+#-------------------------------------------------------------------------#
+#                          GRID OPTIONS                                   #
+#-------------------------------------------------------------------------#
+# Read method 
+'goat.grid.readmeth'                'traduitb2us' 
+
+# Grid type
+'goat.grid.type'                    'plasma'
+
+#-------------------------------------------------------------------------#
+#                          MAGNETIC FIELD OPTIONS                         #
+#-------------------------------------------------------------------------#
+# Read method
+'goat.mf.readmeth'                  'equ'
+
+# Interpolation options
+'goat.mf.interpC'                   '3'
+'goat.mf.interpM'                   '6'
+'goat.mf.interpmeth'                'uniformgrid'
+
+# Data
+'goat.mf.RBtor'                '-0.615828485'
+
+#-------------------------------------------------------------------------#
+#                          VESSEL STRUCTURE OPTIONS                       #
+#-------------------------------------------------------------------------#
+# Environment (including vessel etc) options 
+# Vessel geometry & reading method
+'goat.vessel.readmeth'          'read_structure'
+
+# Refinement options for vessel
+'goat.vessel.refinevessel'          '1'
+'goat.vessel.maxvesseldist'         '1e-2'
+
+# Target plate definition
+'goat.vessel.TP'                    '[1]'
+'goat.vessel.TPind'                 '[1]'
+
+# Structures to be excluded when constructing vessel (if empty, all are included)
+'goat.vessel.exclude'               '[]'
+
+# Vessel field description (similar to magnetic field interpolant, 
+# but for vessel - only used for vessel distance penalty, and if shape
+# method is the same, also used for boundary constraints)
+'goat.vessel.shapemeth'             'closedpolygon_exact'
+'goat.vessel.resx'                  '400'
+'goat.vessel.resy'                  '400'
+'goat.vessel.offsetfracx'           '0.1'
+'goat.vessel.offsetfracy'           '0.1'
+'goat.vessel.interpC'               '3'
+'goat.vessel.interpM'               '6'
+
+#-------------------------------------------------------------------------#
+#                          ADDITIONAL DATA                                #
+#-------------------------------------------------------------------------#
+# OMP and IMP
+'goat.data.OMPr'                '[1.8, 2.4]'
+'goat.data.OMPz'                '[0, 0]'
+'goat.data.IMPr'                '[0.65, 2]'
+'goat.data.IMPz'                '[0, 0]'
+
+
+
+#=========================================================================#
+#                                                                         #
+#                         GRID DEFORMATION                                #
+#                                                                         #
+#=========================================================================#
+#-------------------------------------------------------------------------#
+#                          MAIN OPTIONS                                   #
+#-------------------------------------------------------------------------#
+# See SetMainOptions.m for the default settings
+
+# General options
+'gd.main.runtype'           'optimize'
+'gd.main.gridtype'          'plasma'
+'gd.main.meth'              'KKT'
+'gd.main.export'            '1'
+
+# Filepaths for input files
+'gd.main.designoptionsfile'         'GOAToptions.dat' 
+'gd.main.gridoptionsfile'           'GOAToptions.dat' 
+'gd.main.magneticfieldoptionsfile'  'GOAToptions.dat' 
+'gd.main.numparamsfile'             'GOAToptions.dat' 
+
+# Saving/loading
+'gd.main.init.saveinitnum'          '1' 
+'gd.main.init.savefinalnum'         '1'
+'gd.main.init.loadsavednum'         '0'
+'gd.main.init.newsavednum'          '1'
+
+
+#-------------------------------------------------------------------------#
+#                         DESIGN OPTIONS                                  #
+#-------------------------------------------------------------------------#
+# See SetDesignOptions.m for the default settings
+
+# General 
+'gd.design.debugplots'			'1'
+'gd.design.restart'             '0' # restart from previous design (old or new)
+'gd.design.startfromnewdesign'  '1' # '1' if start from already optimized design, '0' if from initial design 
+'gd.design.saveinitdesign'      '1' # save initial design (old files will be overwritten!)?
+'gd.design.savefinaldesign'     '1' # save final design (old files will be overwritten!)? 
+
+# Cost function
+'gd.design.cfv.type'        	'general'
+
+# Cost function parameters 
+'gd.design.cfv.par.LR.lambda'		 		'1e-4'
+'gd.design.cfv.par.LR.biasatvessel' 		'1.0'
+'gd.design.cfv.par.LR.lengthparam'			'0.1'
+'gd.design.cfv.par.LR.linefoldingpenfac'    '0'
+'gd.design.cfv.par.LR.dovesseledges'        '1'
+'gd.design.cfv.par.LR.minedgelength'        '1e-4'
+'gd.design.cfv.par.LR.eta'                  '1e-5'
+'gd.design.cfv.par.LRrad.lambda'            '0e-5'
+'gd.design.cfv.par.LRrad.includecutcellfaces'   '1'
+'gd.design.cfv.par.LRrad.excludedomainfaces'    '1'
+'gd.design.cfv.par.FAD.lambda'		 		'1e-0'
+'gd.design.cfv.par.FAD.weightatvessel'       '1'
+'gd.design.cfv.par.FAD.weightatinf'          '1'
+'gd.design.cfv.par.FAD.decaylength'          '0.1'
+'gd.design.cfv.par.FA.weightatvessel'       '0.0001'
+'gd.design.cfv.par.FA.weightatinf'          '1'
+'gd.design.cfv.par.FA.decaylength'          '0.1'
+'gd.design.cfv.par.FA.lambda'		 		'0e-1'
+'gd.design.cfv.par.CA.lambda'		 		'1e-1'
+'gd.design.cfv.par.PRPB.lambda'		 		'0e-3'
+'gd.design.cfv.par.PRPB.biasdecaylength'	'0.05'
+'gd.design.cfv.par.PRPB.biasatsep'		    '0.9'
+'gd.design.cfv.par.PRPB.biasatinf'		    '1.0'
+'gd.design.cfv.par.PRPB.weightdecaylength'	'0.05'
+'gd.design.cfv.par.PRPB.weightatsep'	    '10'
+'gd.design.cfv.par.PRPB.weightatinf'        '1'
+'gd.design.cfv.par.RT.lambdad'              '1e-0'
+'gd.design.cfv.par.RT.lambdal'              '0e2'
+'gd.design.cfv.par.RT.d0'                   '5e-1'
+
+# Design variables
+'gd.design.dv.type'         	'coordinates'
+
+# Equality constraints
+'gd.design.ec.boundaryfunctions'    '1'
+'gd.design.ec.fluxfunction'         '1'
+'gd.design.ec.xpoints'              '1'
+'gd.design.ec.tpoints'              '0'
+'gd.design.ec.edgelengths'          '1'
+'gd.design.ec.lengthratio'          '0'
+'gd.design.ec.orthogonality'        '0'
+'gd.design.ec.fixedfluxvalues'      '0'
+
+# Inequality constraints
+'gd.design.inec.convexity' 			'0'
+'gd.design.inec.invessel' 			'0'
+'gd.design.inec.linefolding'        '1'
+
+# Orthogonality and alignment tolerances 
+'gd.design.ec.par.epsalignment' 	'0.1'
+'gd.design.ec.par.epsortho' 		'1e-3'
+
+# Boundary function constraint parameters
+'gd.design.ec.par.boundaryfunctions.shapemeth' 			'closedpolygon_exact'
+'gd.design.ec.par.boundaryfunctions.resx'               '400'
+'gd.design.ec.par.boundaryfunctions.resy'               '400'
+'gd.design.ec.par.boundaryfunctions.offsetfracx'        '0.1'
+'gd.design.ec.par.boundaryfunctions.offsetfracy'        '0.1'
+'gd.design.ec.par.boundaryfunctions.C'                  '3'
+'gd.design.ec.par.boundaryfunctions.M'                  '6'
+
+# Flux function constraint parameters 
+'gd.design.ec.par.fluxfunction.fixfluxalignedtargets' 	'0'
+'gd.design.ec.par.fluxfunction.fixfarvesselflux' 		'0'
+'gd.design.ec.par.fluxfunction.fixtargetflux' 		    '0'
+'gd.design.ec.par.fluxfunction.fsvertexbased' 		    '1'
+'gd.design.ec.par.fluxfunction.fixallvesselvertices' 	'0'
+'gd.design.ec.par.fluxfunction.tangencypointtreatment'  'noconstraint'
+'gd.design.ec.par.fluxfunction.doboxoverride' 			'0'
+'gd.design.ec.par.fluxfunction.includeboxx' 			'[]'
+'gd.design.ec.par.fluxfunction.includeboxy' 			'[]'
+
+# X-points 
+'gd.design.ec.par.xpoints.meth'                         'grad'
+
+# Orthogonality constraint parameters 
+'gd.design.ec.par.orthogonality.checkperp'				'1'
+'gd.design.ec.par.orthogonality.epsperp' 				'0.2'
+'gd.design.ec.par.orthogonality.includecutcellvert'     '0'
+'gd.design.ec.par.orthogonality.includeboxx' 			'[1, 2.3]' 
+'gd.design.ec.par.orthogonality.includeboxy' 			'[-0.9, 1.2]' 
+'gd.design.ec.par.orthogonality.excludeboxx' 			'[1.45, 1.55]' 
+'gd.design.ec.par.orthogonality.excludeboxy' 			'[-0.95, -0.65]' 
+
+# Some decent bounding box values for different geometries 
+# TCV, 		include: x: [-1 2; 0.72 0.82 ], 	y:  [-0.2 2; -0.3 -0.2]
+# DEMO,		include: x: [6 12; 7 8] 			y: [-5 8; -6 -5]
+# DEMO, 	exclude: x: [7.5 7.8], 				y: [-5.4 -4.2]
+# CMOD, 	include: x: [0 1; 0.52 0.58], 		y: [-0.32 1; -0.42 -0.32]
+# CMOD, 	exlude:  x: [0.56 0.62], 			y: [-0.35 -0.1]
+# ASDEX, 	include: x: [1 2.3], 				y: [-0.5 1.2]
+# ITER, 	include: x: [4 8.5; 5 6; 6 7.5], 	y: [-2 5; -3 -2; -2.5 -2]
+
+# Edge length constraint parameters 
+'gd.design.ec.par.edgelengths.dovesseledges'    '0'
+'gd.design.ec.par.edgelengths.doxpointedges'    '0'
+'gd.design.ec.par.edgelengths.usegoatdata'      '1'
+'gd.design.ec.par.edgelengths.useoriginallength'      '1'
+'gd.design.ec.par.edgelengths.edgedistvessel'   '5e-4'
+'gd.design.ec.par.edgelengths.edgedistxpoint'   '1e-3'
+'gd.design.ec.par.edgelengths.doWG'             '1'
+
+# Edge length ratio constraint parameters 
+'gd.design.ec.par.lengthratio.biasatvessel' 	'0.9'
+
+# Flux value constraints
+'gd.design.ec.par.fixedfluxvalues.fixcoreflux'      '1'
+'gd.design.ec.par.fixedfluxvalues.fixcorefluxmeth'  'auto'
+'gd.design.ec.par.fixedfluxvalues.corefluxval'      '0.2'
+'gd.design.ec.par.fixedfluxvalues.fixouterflux'     '1'
+'gd.design.ec.par.fixedfluxvalues.fixouterfluxmeth' 'auto'
+'gd.design.ec.par.fixedfluxvalues.outerfluxval'     '0.2'
+
+# Convexity constraints
+'gd.design.inec.par.convexity.excludebndpairs' 	'1'
+
+# Region constraints
+'gd.design.inec.par.region.dovessel'         	'1'
+'gd.design.inec.par.region.dofield'         	'1'
+
+# Linefolding constraints
+'gd.design.inec.par.linefolding.smallnumber'    '1e-5'
+'gd.design.inec.par.linefolding.poloidal'       '1'
+'gd.design.inec.par.linefolding.radial'         '1'
+'gd.design.inec.par.linefolding.vessel'         '1'
+
+#-------------------------------------------------------------------------#
+#                          NUMERICAL PARAMETERS                           #
+#-------------------------------------------------------------------------#
+# See SetNumParams.m for the default settings
+
+# General optimization
+'gd.opt.num.itmax'                  '1000'
+'gd.opt.num.tol'                    '1e-6'
+'gd.opt.num.verbosity'              '2'
+
+# KKT driver (see also GridKKTDriver.m)
+# Design relaxation factors
+'gd.opt.num.docfrelax'              '1'
+'gd.opt.num.rxf'                    '1e-1'
+'gd.opt.num.rxfdesign'              '1'
+'gd.opt.num.rxfmin'                 '0e-8'
+'gd.opt.num.rxfdec'                 '0.9'
+
+# Line search parameters 
+'gd.opt.num.ls.type'                'backtracking_soc'
+'gd.opt.num.ls.meritfunction'       'l1'
+
+'gd.opt.num.ls.dolinesearch'        '1'
+'gd.opt.num.ls.itmax'               '8'
+'gd.opt.num.ls.dec'                 '0.5'
+'gd.opt.num.ls.inc'                 '2'
+'gd.opt.num.ls.c1'                  '1e-4'
+'gd.opt.num.ls.c2'                  '0.9'
+
+'gd.opt.num.ls.mf.delta'            '1e-4'
+'gd.opt.num.ls.mf.penfactol'        '1e-12'
+'gd.opt.num.ls.mf.penfacdef'        '1'
+
+# Equality constraint relaxation
+'gd.num.KKTdriver.doeqconrelax'     '0'
+'gd.num.KKTdriver.rxfeqcon'         '1e2'
+'gd.num.KKTdriver.minrxfeqcon'      '1'
+'gd.num.KKTdriver.rxfeqcondec'      '0.98'
+
+# Inequality constraint relaxation
+'gd.num.KKTdriver.doineqconrelax'   '0'
+'gd.num.KKTdriver.rxfineqcon'       '1e2'
+'gd.num.KKTdriver.minrxfineqcon'    '1'
+'gd.num.KKTdriver.rxfineqcondec'    '0.98'
+
+# Other options
+'gd.num.KKTdriver.dovisualization'  '1'
+'gd.num.KKTdriver.makevideo'        '1'
+'gd.num.KKTdriver.stabilize'        '0'
+'gd.num.KKTdriver.doconhess'        '1'
+
+'gd.opt.num.checklaggradient'       '0'
+'gd.opt.num.checklaghessian'        '0'
+'gd.opt.num.checklagvars'           '[1665]'
+'gd.opt.num.FDsteps'                '[1e-4, 1e-6]'
+
+# KKT system solver (see also SolveLinearizedKKT.m)
+'gd.num.KKTsolver'                  'direct'
+
+#=========================================================================#
+#                                                                         #
+#                         GRID ADAPTATION                                 #
+#                                                                         #
+#=========================================================================#
+# General options
+'GAoptions.plt'    '0'
+'GAoptions.plt_qm' '0'
+'GAoptions.timing' '0'
+'GAoptions.meth'   'simple'
+
+# GA operation options
+'GAoptions.rem_small_trias' '1'
+'GAoptions.stacked_trias'   '1'
+'GAoptions.bunch_tria'      '0'
+'GAoptions.bunch_pent'      '0'
+'GAoptions.BLG'             '0'
+'GAoptions.BLG_n_layers'    '1'
+'GAoptions.splitting'       '0'
+'GAoptions.merging'         '1'
+'GAoptions.pents_to_tria'   '1'
+'GAoptions.merging2'        '0'
+
+# Splitting options
+'GAoptions.no_pents'         '1'
+'GAoptions.splittype'        'rad'
+'GAoptions.n_split'          '20'
+'GAoptions.typeT'            'cutcell'
+'GAoptions.rad_type'         'h_rad'
+'GAoptions.pol_type'         'trias'
+'GAoptions.dist_function_threshold_split' '0.9'
+
+# Merging options
+'GAoptions.no_hex'           '1'
+'GAoptions.merg_crit'        'h_pol'
+'GAoptions.merge_h_pol_factor' '1.5'
+'GAoptions.n_merg'           '100'
+'GAoptions.dist_function_threshold_merge' '0.8'
+'GAoptions.merg_crit2'       'h_rad_core'
+'GAoptions.n_merg2'          '20'
+
+# Pentagon allowance
+'GAoptions.no_pents_area_merge' '0'
+'GAoptions.no_pents_area_split' '1'
+'GAoptions.no_pents_area_type'  'dist_function'
+'GAoptions.no_pents_area_maxR'  '2.5'
+'GAoptions.no_pents_area_minR'  '1'
+'GAoptions.no_pents_area_maxZ'  '-0.9'
+'GAoptions.no_pents_area_minZ'  '-2'
+
+# Distance function
+'GAoptions.dist_function'           '1'
+'GAoptions.d_rescale'               '0.5'
+'GAoptions.dist_type'               'target_single_null'
+'GAoptions.d_char_type'             'min_Xpoint_dist'
+'GAoptions.plt_dist_func'           '0'
+
+#=========================================================================#
+#                                                                         #
+#                         GRID GENERATION                                 #
+#                                                                         #
+#=========================================================================#
+# Grid and magnetic field options are set through the standard grid 
+# deformation options thereof. Here, only grid generation specific options
+# are set. 
+# General options
+'gg.verbosity'                          '1'
+'gg.vertexconstructionmethod'           'orthogonal'
+'gg.TMcellgriddingorder'                'sequential'
+'gg.cellconstructionmethod'             'quads_triangles'
+'gg.ref.readexistingrefdata'            '0'
+'gg.labels.structurebased'              '1'
+'gg.dogriddiagnostics'                  '1'
+'gg.labels.forceSOLPStopology'          '1'
+'gg.labels.SOLPStopology'               'general'
+
+'gg.doglobalpolref'                     '1'
+'gg.doglobalradref'                     '1'
+'gg.globalreffacpol'                    '2.0'
+'gg.globalreffacrad'                    '2.0'
+
+#-------------------------------------------------------------------------#
+#                         TOPOLOGICAL MESH OPTIONS                        #
+#-------------------------------------------------------------------------#
+
+# Read exising file? 
+'gg.tm.readexistingTM'          '0'
+'gg.tm.readexistingtracers'     '0'
+'gg.tm.writedebugoutput'        '0'
+'gg.tm.TMfilepath'              './output/topomesh.dat'
+'gg.tm.TMfieldtracerfilepath'   './output/TMfieldtracer.dat'
+'gg.tm.TMvesseltracerfilepath'  './output/TMvesseltracer.dat'
+
+# Magnetic field: tracing & resolution (description is determined by GD options)
+'gg.tm.field.resx'              '100'
+'gg.tm.field.resy'              '400'
+'gg.tm.field.donewton'          '1'
+'gg.tm.fieldtol'                '0e-3'
+
+# Tangency point tangency point treatment 
+'gg.tm.dotpvesselbased'         '1' # best used in combination with vessel refinement
+
+# Vessel contour tracing (vessel description is determined by GD options)
+'gg.tm.vessel.resx'             '100'
+'gg.tm.vessel.resy'             '400'
+'gg.tm.vessel.donewton'         '0'
+
+'gg.tm.contour.npmin'           '10'
+'gg.tm.contour.npmax'           '10000'
+'gg.tm.contour.dl'              '0.02'
+
+# Core boundary and region treatment
+'gg.tm.doadaptations'           '1'
+'gg.tm.addcoreboundaries'       '1'
+'gg.tm.addPFboundaries'         '0'
+'gg.tm.cbnd.frac'               '0.05'
+'gg.tm.PFbnd.frac'              '0.1'
+'gg.tm.removecoreregions'       '1'
+'gg.tm.removewidegridregions'   '1'
+
+'gg.tm.mergetubes'              '0'
+'gg.tm.dpsimintubes'            '0.0'
+'gg.tm.lradmintubes'            '5.0e-3'
+'gg.tm.mergetubes.oldstyle'     '0'
+'gg.tm.mergetubes.allowseparatrix'     '1'
+'gg.tm.simplifyseparatrix'      '0'
+'gg.tm.simplifyseparatrix.lpolsepmin'   '1e-3'
+
+'gg.tm.removevesselregions'     '0'
+'gg.tm.rvrretain'               '0'
+'gg.tm.rvrvesselIDs'            '[2, 3]'
+'gg.tm.rvrdocascade'            '1'
+'gg.tm.rvrcascadedir'           'up'
+'gg.tm.rvrfullycovered'         '1'
+
+'gg.tm.alignvesselparts'        '0'
+'gg.tm.avpminangle'             '1.0'
+
+#-------------------------------------------------------------------------#
+#                         VERTEX DISTRIBUTION OPTIONS      goat               #
+#-------------------------------------------------------------------------#
+
+
+# adaptations
+'gg.adap.extendtptubes'                 '1'
+'gg.adap.extendvesseltubes'             '1'
+'gg.adap.evt.maxvessellength'           '0.1'
+
+
+# Refinement options
+'gg.ref.meth'                           'lengthbased'
+#'gg.ref.meth'                           'no'
+'gg.ref.LB.doxp'                        '1'
+'gg.ref.LB.dovessel'                    '1'
+'gg.ref.LB.Lmininf'                     '0.005'
+'gg.ref.LB.Lmaxinf'                     '0.01'
+'gg.ref.LB.structureIDs'                '[1, 2]'
+'gg.ref.LB.Lminstructure'               '[0.0025*2]'
+'gg.ref.LB.Lmaxstructure'               '[0.0025*2]'
+'gg.ref.LB.decaylengthstructure'        '[0.05*2]'
+'gg.ref.LB.Lminxp'                      '0.0005'
+'gg.ref.LB.Lmaxxp'                      '0.005'
+'gg.ref.LB.decaylengthxp'               '0.05'
+
+# Refinement options
+'gg.radref.meth'                           'lengthbased'
+#'gg.radref.meth'                           'no'
+'gg.radref.LB.lengthtype'                   'radial'
+'gg.radref.LB.dosp'                        '0'
+
+# Options for psi length type 
+#'gg.radref.LB.Lmininf'                     '0.1'
+#'gg.radref.LB.Lmaxinf'                     '0.8'
+#'gg.radref.LB.Lminsp'                      '0.05'
+#'gg.radref.LB.Lmaxsp'                      '0.12'
+#'gg.radref.LB.decaylengthsp'               '0.5'
+
+# Options for (radial) length type 
+'gg.radref.LB.Lmininf'                     '0.0001'
+'gg.radref.LB.Lmaxinf'                     '0.04'
+'gg.radref.LB.Lminsp'                      '0.0001'
+'gg.radref.LB.Lmaxsp'                      '0.04'
+'gg.radref.LB.decaylengthsp'               '0.05'
+
+
+# Boundary layer options (only for length based refinement for now)
+'gg.ref.BL.dotarget'                    '0'
+'gg.ref.BL.nctarget'                  '7'
+'gg.ref.BL.dltarget'                  '[0.002, 0.003, 0.004, 0.006, 0.008, 0.012, 0.016]'
+#'gg.ref.BL.nctarget'                  '7'
+#'gg.ref.BL.dltarget'                  '[0.0005, 0.00075, 0.001, 0.0015, 0.002, 0.003, 0.004]'
+'gg.ref.BL.dovessel'                    '0'
+'gg.ref.BL.ncvessel'                  '5'
+'gg.ref.BL.dlvessel'                  '[0.001, 0.0015, 0.002, 0.0025, 0.003]'
+#'gg.ref.BL.dlvessel'                  '[0.0005, 0.00075, 0.001, 0.0015, 0.002, 0.003, 0.004, 0.006, 0.008]'
+
+'gg.ref.BL.dostructure'                 '1'
+'gg.ref.BL.structureID'                 '[1,2]'
+'gg.ref.BL.ncstructure'                 '10'
+'gg.ref.BL.dlstructure'                 '[0.0005, 0.0005, 0.0006, 0.0006, 0.0007, 0.0007, 0.0009, 0.0009, 0.0010, 0.0010]'
+#'gg.ref.BL.dlstructure'                 '[0.0005, 0.001, 0.002, 0.003, 0.004]'
+
+
+# 'Boundary' layer options for radial direction
+'gg.radref.BL.dosp'                '0'
+'gg.radref.BL.ncsp'                '6'
+'gg.radref.BL.dlsp'                '[0.0010, 0.002, 0.0045,0.006,0.008, 0.01]'
+#'gg.radref.BL.ncsp'                '3'
+#'gg.radref.BL.dlsp'                '[0.0010, 0.002, 0.0045]'
+
+'gg.radref.BL.dllengthbased'       '1'
+
+# Post-processing options
+'gg.vd.removefluxsurfaces'              '0' # Remove too narrow flux surfaces
+'gg.vd.removenarrowboundarytriangles'   '0' # Remove too narrow triangles at boundary and replace by cut cells
+
+# Contour resolution 
+'gg.vd.contouring.resx'         '400'
+'gg.vd.contouring.resy'         '400'
+'gg.vd.contouring.coarsen'      '0'
+
+# Orthogonal line tracer options (only if orthogonal based GG is used)
+'gg.vd.orthlinetracing.step'    '1' # relative step size (larger = less accurate but faster)
+'gg.vd.orthlinetracing.nsteps'  '500' # maximal number of steps to take 
+
+# Distribution of vertices on flux surfaces (poloidal)
+'gg.vd.pd.type'                         'densitybased'
+
+# Options for uniform distribution
+'gg.vd.pd.distribution.facelength'      '16e-1';
+
+'gg.vd.rd.distribution.fieldwidth'      '1e0';
+
+# Options for density based distribution
+'gg.vd.pd.distribution.plftype'            'none'
+'gg.vd.pd.distribution.decaylengthplf'     '1.00'
+'gg.vd.pd.distribution.densityatvessel' '5'
+'gg.vd.pd.distribution.densityatinf'    '5'
+'gg.vd.pd.distribution.points.x'        '[0.4, 0.71]'#[1.77, 2.42880]'
+'gg.vd.pd.distribution.points.y'        '[0.21, 0.085]'#'[-1.044, 0.0]'
+'gg.vd.pd.distribution.points.d'        '[0.03, 0.02]'#'[0.2, 0.02]'
+'gg.vd.pd.distribution.points.val'      '[500, 500]'#'[500,1000]'
+
+# Distribution of flux surfaces (radial)
+'gg.vd.rd.type'                         'densitybased'
+'gg.vd.rd.distribution.dosp'            '1'
+'gg.vd.rd.distribution.decaylengthsp'   '0.01'
+'gg.vd.rd.distribution.densityatsp'     '640'
+'gg.vd.rd.distribution.densityatinf'    '160'
+#'gg.vd.rd.distribution.points.x'        '[4.7]' 
+#'gg.vd.rd.distribution.points.y'        '[4.55]' 
+#'gg.vd.rd.distribution.points.d'        '[1.0]' 
+#'gg.vd.rd.distribution.points.val'      '[2]'
+
+'gg.vd.rd.distribution.doxp'            '1'
+'gg.vd.rd.distribution.decaylengthxp'   '0.01'
+'gg.vd.rd.distribution.densityatxp'     '160'
+
+'gg.vd.rd.distribution.facelength'      '0.1';
+
+

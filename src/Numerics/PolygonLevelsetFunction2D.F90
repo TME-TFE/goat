@@ -1041,10 +1041,20 @@ module PolygonLevelsetFunction2D
         ! Initialize
         !===========
         ! Check polygonset 
-        call ps%OrientNestedClosedPolygons(flag)
-        if (flag > 1) then 
-            ! Polygon set does not comply, throw error
-            call gdErrorHandler('InitializePLF2DClosedExact: polygon set should be closed and non-intersecting')
+        if (ps%np > 0) then ! allow for empty polygon sets - will evaluate to zero
+            call ps%OrientNestedClosedPolygons(flag)
+            if (flag > 1) then 
+                ! Polygon set does not comply, throw error
+                call gdErrorHandler('InitializePLF2DClosedExact: polygon set should be closed and non-intersecting')
+            end if 
+        else
+            ! Allocate all to zero sized arrays
+            allocate(plf%xp(0), plf%yp(0), plf%xf(0), plf%yf(0), &
+                plf%nxp(0), plf%nyp(0), plf%tnp(0), plf%nxpv(0, 2), &
+                plf%nypv(0, 2), plf%crossprod(0), plf%thetav(0), plf%xp1(0), &
+                plf%xp2(0), plf%yp1(0), plf%yp2(0))
+            plf%ps = ps 
+            return 
         end if 
         
         ! Add polygonset structure
@@ -1270,6 +1280,12 @@ module PolygonLevelsetFunction2D
         end if
         if (present(dplfdvarin)) then 
             dplfdvar = dplfdvarin 
+        end if 
+
+        if (plf%ps%np == 0) then 
+            ! Empty polygonset - return zero values
+            val = 0 
+            return 
         end if 
 
         ! Initialize
@@ -1829,6 +1845,15 @@ module PolygonLevelsetFunction2D
 
         ! Initialize
         !===========
+        ! Check for trivial case
+        if (plf%ps%np == 0) then 
+            ! Empty polygonset - return zero values
+            vq = 0 
+            if (present(edgeIDopt)) edgeIDopt = 0
+            if (present(vertIDopt)) vertIDopt = 0
+            return 
+        end if 
+
         ! Associate
         associate(&
             vl      => plf%vertlabel,   &
@@ -1928,6 +1953,9 @@ module PolygonLevelsetFunction2D
             totsign = [signe, signv]
             val(iq) = minval([fe, fv])
             indmin = minloc([fe, fv], 1)
+            if (fv == 0) then ! Force vertex value if vertex distance is precisely zero
+                indmin = 2
+            end if
             minind(iq) = indmin 
             val(iq) = val(iq)*totsign(indmin)
             if (indmin == 1) then 
@@ -1986,6 +2014,12 @@ module PolygonLevelsetFunction2D
 
     ! Construct a 2D grid
     !====================
+    ! Check
+    if (plf%ps%np == 0) then 
+        print *,'Empty polygon levelset, cannot evaluate. Returning...'
+        return 
+    end if 
+
     ! Set mesh size
     if (present(nxin)) then 
         nx = nxin 

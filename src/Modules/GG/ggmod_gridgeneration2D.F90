@@ -1141,7 +1141,7 @@ module ggmod_gridgeneration2D
         !====================================
         ! Extract
         call ExtractSimulationGrid(simgrid, grid, magneticField, &
-            topomesh, ggtmdata)
+            topomesh, ggtmdata, options)
 
         ! Output
         if (present(ggtmdataopt)) then 
@@ -3465,7 +3465,7 @@ module ggmod_gridgeneration2D
                     end if 
                     if (.not. islegalquad) then 
                         alpha3 = posinfval_R8()
-                    end if 
+                    end if                     
                     
                     ! Find face that makes the smallest angle
                     indmin = minloc([alpha1, alpha2, alpha3], 1)
@@ -3606,9 +3606,10 @@ module ggmod_gridgeneration2D
                     tempcellvertP(nc, :) = [ncv+1, 4]
                     ncv = ncv + 4
                 elseif (doquad) then 
+                    print *, 'ConstructGridCellsQuadsTria: code not verified'
                     tempcellvert(ncv+1:ncv+3) = [v1, v2, v4]
                     tempcellvertP(nc, :) = [ncv+1, 3]
-                    ncv = ncv + 2
+                    ncv = ncv + 3 ! used to be + 2, but is wrong? 
                 else
                     tempcellvert(ncv+1:ncv+3) = [v1, v2, v3]
                     tempcellvertP(nc, :) = [ncv+1, 3]
@@ -5351,7 +5352,8 @@ module ggmod_gridgeneration2D
         ! Auxiliary
         integer(I8)                             :: &
             tf, cind, nc, ntf, incr, nv, temp, &
-            startind, endind, nfs, tfloc, tfc, nthf, ntlf, edgeID
+            startind, endind, nfs, tfloc, tfc, nthf, ntlf, edgeID, &
+            indnormal
         integer(I8), allocatable, dimension(:)  :: tubec, tubef, &
             allIDs, s1, s2, polv, fsID, sortind, thf, tlf, tvertexID, &
             tf1, tf2, allnbtf, contourind, tv1, tv2
@@ -5367,7 +5369,7 @@ module ggmod_gridgeneration2D
         real(R8), allocatable, dimension(:, :)  :: segrrf, segrc, &
             xint, yint
         logical                                 :: isflremoved_nointersect, &
-            isintersectremoved, issrf, doflip, changesign, &
+            isintersectremoved, issrf, changesign, &
             isflremoved_multipleintersect, doremoval
         logical, allocatable, dimension(:)      :: &
             iscontourfound, keepind, isdescending
@@ -5579,7 +5581,6 @@ module ggmod_gridgeneration2D
             if (celldata(tfc)%srf == tf) then 
                 issrf = .true.
             end if 
-            doflip = .false.
             changesign = .false.
             if (nthf > 0) then 
                 ! Check with high field face (should be first or last face)
@@ -5592,60 +5593,56 @@ module ggmod_gridgeneration2D
                     !'not yet verified'
                     txf = (hf1%xl(2) - hf1%xl(1))
                     tyf = (hf1%yl(2) - hf1%yl(1))
+                    indnormal = 1
                 elseif (topomesh%face%vert(thf(1), 1) == topomesh%face%vert(tf, 2)) then
                     ! Take first edge of high field line, flip 
                     !print *, 'AddTopologicalMeshCellGriddingData: code part ' // & 
                     !'not yet verified'
                     txf = (hf1%xl(2) - hf1%xl(1))
                     tyf = (hf1%yl(2) - hf1%yl(1))
-                    nxf = nxf(size(nxf):1:-1) 
-                    nyf = nyf(size(nyf):1:-1) 
-                    doflip = .true.
+                    indnormal = size(nxf)
                 elseif (topomesh%face%vert(thf(1), 2) == topomesh%face%vert(tf, 1)) then
                     ! Take last edge of high field line
                     !print *, 'AddTopologicalMeshCellGriddingData: code part ' // & 
                     !'not yet verified'
                     txf = (hf1%xl(hf1%nl-1) - hf1%xl(hf1%nl))
                     tyf = (hf1%yl(hf1%nl-1) - hf1%yl(hf1%nl))
+                    indnormal = 1
                 elseif (topomesh%face%vert(thf(1), 2) == topomesh%face%vert(tf, 2)) then
                     ! Take last edge of high field line, flipe
                     !print *, 'AddTopologicalMeshCellGriddingData: code part ' // & 
                     !'not yet verified'
                     txf = (hf1%xl(hf1%nl-1) - hf1%xl(hf1%nl))
                     tyf = (hf1%yl(hf1%nl-1) - hf1%yl(hf1%nl))
-                    nxf = nxf(size(nxf):1:-1) 
-                    nyf = nyf(size(nyf):1:-1) 
-                    doflip = .true.
+                    indnormal = size(nxf)
                 elseif (topomesh%face%vert(thf(nthf), 1) == topomesh%face%vert(tf, 1)) then 
                     ! Take first edge of high field line
                     !print *, 'AddTopologicalMeshCellGriddingData: code part ' // & 
                     !'not yet verified'
                     txf = (hf2%xl(2) - hf2%xl(1))
                     tyf = (hf2%yl(2) - hf2%yl(1))
+                    indnormal = 1
                 elseif (topomesh%face%vert(thf(nthf), 1) == topomesh%face%vert(tf, 2)) then
                     ! Take first edge of high field line, flip 
                     !print *, 'AddTopologicalMeshCellGriddingData: code part ' // & 
                     !'not yet verified'
                     txf = (hf2%xl(2) - hf2%xl(1))
                     tyf = (hf2%yl(2) - hf2%yl(1))
-                    nxf = nxf(size(nxf):1:-1) 
-                    nyf = nyf(size(nyf):1:-1) 
-                    doflip = .true.
+                    indnormal = size(nxf)
                 elseif (topomesh%face%vert(thf(nthf), 2) == topomesh%face%vert(tf, 1)) then
                     ! Take last edge of high field line
                     !print *, 'AddTopologicalMeshCellGriddingData: code part ' // & 
                     !'not yet verified'
                     txf = (hf2%xl(hf2%nl-1) - hf2%xl(hf2%nl))
                     tyf = (hf2%yl(hf2%nl-1) - hf2%yl(hf2%nl))
+                    indnormal = 1
                 elseif (topomesh%face%vert(thf(nthf), 2) == topomesh%face%vert(tf, 2)) then
                     ! Take last edge of high field line, flip
                     !print *, 'AddTopologicalMeshCellGriddingData: code part ' // & 
                     !'not yet verified'
                     txf = (hf2%xl(hf2%nl-1) - hf2%xl(hf2%nl))
                     tyf = (hf2%yl(hf2%nl-1) - hf2%yl(hf2%nl))
-                    nxf = nxf(size(nxf):1:-1) 
-                    nyf = nyf(size(nyf):1:-1) 
-                    doflip = .true.
+                    indnormal = size(nxf)
                 else
                     ! No correspondence between vertices found, throw error
                     call gdErrorHandler('AddTopologicalMeshCellGriddingData: ' // & 
@@ -5660,7 +5657,7 @@ module ggmod_gridgeneration2D
                 ntxf = sqrt(txf**2 + tyf**2)
                 txf = txf/ntxf 
                 tyf = tyf/ntxf
-                if ((nxf(1)*txf + nyf(1)*tyf) < 0.0_R8) then 
+                if ((nxf(indnormal)*txf + nyf(indnormal)*tyf) < 0.0_R8) then 
                     nxf = -nxf 
                     nyf = -nyf 
                     changesign = .true.
@@ -5678,60 +5675,56 @@ module ggmod_gridgeneration2D
                     !'not yet verified'
                     txf = (lf1%xl(2) - lf1%xl(1))
                     tyf = (lf1%yl(2) - lf1%yl(1))
+                    indnormal = size(nxf)
                 elseif (topomesh%face%vert(tlf(1), 1) == topomesh%face%vert(tf, 1)) then
                     ! Take first edge of high field line, flip 
                     !print *, 'AddTopologicalMeshCellGriddingData: code part ' // & 
                     !'not yet verified'
                     txf = (lf1%xl(2) - lf1%xl(1))
                     tyf = (lf1%yl(2) - lf1%yl(1))
-                    nxf = nxf(size(nxf):1:-1) 
-                    nyf = nyf(size(nyf):1:-1) 
-                    doflip = .true.
+                    indnormal = 1
                 elseif (topomesh%face%vert(tlf(1), 2) == topomesh%face%vert(tf, 2)) then
                     ! Take last edge of high field line
                     !print *, 'AddTopologicalMeshCellGriddingData: code part ' // & 
                     !'not yet verified'
                     txf = (lf1%xl(lf1%nl-1) - lf1%xl(lf1%nl))
                     tyf = (lf1%yl(lf1%nl-1) - lf1%yl(lf1%nl))
+                    indnormal = size(nxf)
                 elseif (topomesh%face%vert(tlf(1), 2) == topomesh%face%vert(tf, 1)) then
                     ! Take last edge of high field line, flipe
                     !print *, 'AddTopologicalMeshCellGriddingData: code part ' // & 
                     !'not yet verified'
                     txf = (lf1%xl(lf1%nl-1) - lf1%xl(lf1%nl))
                     tyf = (lf1%yl(lf1%nl-1) - lf1%yl(lf1%nl))
-                    nxf = nxf(size(nxf):1:-1) 
-                    nyf = nyf(size(nyf):1:-1) 
-                    doflip = .true.
+                    indnormal = 1
                 elseif (topomesh%face%vert(tlf(ntlf), 1) == topomesh%face%vert(tf, 2)) then 
                     ! Take first edge of high field line
                     !print *, 'AddTopologicalMeshCellGriddingData: code part ' // & 
                     !'not yet verified'
                     txf = (lf2%xl(2) - lf2%xl(1))
                     tyf = (lf2%yl(2) - lf2%yl(1))
+                    indnormal = size(nxf)
                 elseif (topomesh%face%vert(tlf(ntlf), 1) == topomesh%face%vert(tf, 1)) then
                     ! Take first edge of high field line, flip 
                     !print *, 'AddTopologicalMeshCellGriddingData: code part ' // & 
                     !'not yet verified'
                     txf = (lf2%xl(2) - lf2%xl(1))
                     tyf = (lf2%yl(2) - lf2%yl(1))
-                    nxf = nxf(size(nxf):1:-1) 
-                    nyf = nyf(size(nyf):1:-1) 
-                    doflip = .true.
+                    indnormal = 1
                 elseif (topomesh%face%vert(tlf(ntlf), 2) == topomesh%face%vert(tf, 2)) then
                     ! Take last edge of high field line
                     !print *, 'AddTopologicalMeshCellGriddingData: code part ' // & 
                     !'not yet verified'
                     txf = (lf2%xl(lf2%nl-1) - lf2%xl(lf2%nl))
                     tyf = (lf2%yl(lf2%nl-1) - lf2%yl(lf2%nl))
+                    indnormal = size(nxf)
                 elseif (topomesh%face%vert(tlf(ntlf), 2) == topomesh%face%vert(tf, 1)) then
                     ! Take last edge of high field line, flip
                     !print *, 'AddTopologicalMeshCellGriddingData: code part ' // & 
                     !'not yet verified'
                     txf = (lf2%xl(lf2%nl-1) - lf2%xl(lf2%nl))
                     tyf = (lf2%yl(lf2%nl-1) - lf2%yl(lf2%nl))
-                    nxf = nxf(size(nxf):1:-1) 
-                    nyf = nyf(size(nyf):1:-1) 
-                    doflip = .true.
+                    indnormal = 1
                 else
                     ! No correspondence between vertices found, throw error
                     call gdErrorHandler('AddTopologicalMeshCellGriddingData: ' // & 
@@ -5746,7 +5739,7 @@ module ggmod_gridgeneration2D
                 ntxf = sqrt(txf**2 + tyf**2)
                 txf = txf/ntxf 
                 tyf = tyf/ntxf
-                if ((nxf(size(nxf))*txf + nyf(size(nyf))*tyf) < 0.0_R8) then 
+                if ((nxf(indnormal)*txf + nyf(indnormal)*tyf) < 0.0_R8) then 
                     nxf = -nxf 
                     nyf = -nyf 
                     changesign = .true.
@@ -14012,11 +14005,14 @@ module ggmod_gridgeneration2D
                     end do
 
                     ! Include
-                    xp = [xp, pack(xv, includevesselvertex)]
-                    yp = [yp, pack(yv, includevesselvertex)]
-                    valpLmin = [valpLmin, pack(tempLmin, includevesselvertex)]
-                    valpLmax = [valpLmax, pack(tempLmax, includevesselvertex)]
-                    decaylength = [decaylength, pack(tempdecaylength, includevesselvertex)]                    
+                    xp = [xp, pack(xv, includevesselvertex), options%refLBpx]
+                    yp = [yp, pack(yv, includevesselvertex), options%refLBpy]
+                    valpLmin = [valpLmin, pack(tempLmin, includevesselvertex), &
+                        options%refLBpLmin]
+                    valpLmax = [valpLmax, pack(tempLmax, includevesselvertex), &
+                        options%refLBpLmax]
+                    decaylength = [decaylength, pack(tempdecaylength, includevesselvertex), &
+                        options%refLBpd]                    
 
                 end if 
 
@@ -16269,7 +16265,7 @@ module ggmod_gridgeneration2D
 
     ! Simulation grid extraction
     subroutine ExtractSimulationGrid(simgrid, grid, magneticField, &
-        topomesh, ggtmdata)
+        topomesh, ggtmdata, options)
 
         ! Description
         !============
@@ -16290,6 +16286,7 @@ module ggmod_gridgeneration2D
         type(MagneticFieldUDT), intent(in)      :: magneticField
         class(TopomeshUDT), intent(in)          :: topomesh
         type(GGTMDataUDT), intent(in)           :: ggtmdata
+        type(GGOptionsUDT), optional, intent(in) :: options
 
         ! Auxiliary
         logical, allocatable, dimension(:)      :: hasfaceID
@@ -16464,7 +16461,7 @@ module ggmod_gridgeneration2D
 
         ! Additional grid data
         call ComputeGridData(simgrid, magneticField)
-        call ComputeTopologicalData(simgrid, topomesh)
+        call ComputeTopologicalData(simgrid, topomesh, options)
         call ComputeGoatGGData(simgrid, topomesh, ggtmdata)
 
         ! Grid boundary
@@ -16492,8 +16489,9 @@ module ggmod_gridgeneration2D
         ! Note 2: we don't account yet for empty flux surfaces - these 
         ! simply have zero faces/cells etc. Can be deleted later on
 
-        ! Note 3: cut cells etc should be correctly included as long as 
-        ! cells only have two boundary faces - otherwise they're not included
+        ! Note 3: for an open tube ending in a cell with multiple candidate
+        ! boundary faces, the face most aligned with the adjacent internal
+        ! poloidal face is used as the tube end face.
 
         ! Declare variables
         !==================
@@ -16510,13 +16508,15 @@ module ggmod_gridgeneration2D
         integer(I8), allocatable, dimension(:, :)   :: tfnb, tempf
         real(R8), allocatable, dimension(:)     :: vpsi, xf, yf, xc, yc, &
             ccx, ccy, bfx, bfy, dp
+        real(R8)                                :: refdx, refdy, canddx, &
+            canddy, refnorm, candnorm, alignment, bestalignment
         logical, allocatable, dimension(:)      :: temp, tf, &
             ispolygonstart, tc, isbranchingpolygon, hasbndf1, hasbndf2, &
             keepind
 
         ! Loop
         integer(I8)                             :: i, j, k, cc, ncell, &
-            nface
+            nface, ibest
 
         ! Initialize
         !===========
@@ -16787,11 +16787,38 @@ module ggmod_gridgeneration2D
                         ' is not closed but the starting cell (number: ', ftc(1), &
                         ' ) has no boundary faces. Not adding face'
                 elseif (size(tcf) > 1) then 
-                    ! Unexpected, may be an issue
-                    hasbndf1(i) = .false.
-                    print *, 'ComputeGridData: flux tube: ', i, &
-                        ' is not closed but the starting cell (number: ', ftc(1), &
-                        ' ) has multiple boundary faces. Not adding face'
+                    ! At a corner cell, select the boundary face whose
+                    ! tangent is most parallel to the adjacent internal
+                    ! poloidal face. BuildOpenTubesUS uses the same idea for
+                    ! target trapezoids, but with an unnormalized dot product;
+                    ! normalizing here keeps the choice independent of face
+                    ! length.
+                    refdx = v%x(f%vert(ftf(1), 2)) - v%x(f%vert(ftf(1), 1))
+                    refdy = v%y(f%vert(ftf(1), 2)) - v%y(f%vert(ftf(1), 1))
+                    refnorm = sqrt(refdx**2 + refdy**2)
+                    ibest = 0
+                    bestalignment = -1.0_R8
+                    do j = 1, size(tcf)
+                        canddx = v%x(f%vert(tcf(j), 2)) - v%x(f%vert(tcf(j), 1))
+                        canddy = v%y(f%vert(tcf(j), 2)) - v%y(f%vert(tcf(j), 1))
+                        candnorm = sqrt(canddx**2 + canddy**2)
+                        if ((refnorm > 0.0_R8) .and. (candnorm > 0.0_R8)) then
+                            alignment = abs(refdx*canddx + refdy*canddy) / &
+                                (refnorm*candnorm)
+                            if (alignment > bestalignment) then
+                                bestalignment = alignment
+                                ibest = j
+                            end if
+                        end if
+                    end do
+                    if (ibest > 0) then
+                        ftf = [tcf(ibest), ftf]
+                    else
+                        hasbndf1(i) = .false.
+                        print *, 'ComputeGridData: flux tube: ', i, &
+                            ' is not closed but the starting cell (number: ', ftc(1), &
+                            ' ) has only zero-length boundary faces. Not adding face'
+                    end if
                 end if 
 
                 ! Find boundary face(s) of last cell
@@ -16808,14 +16835,38 @@ module ggmod_gridgeneration2D
                     ! Unexpected, but not an issue
                     hasbndf2(i) = .false.
                     print *, 'ComputeGridData: flux tube: ', i, &
-                        ' is not closed but the ending cell (number: ', ftc(1), &
+                        ' is not closed but the ending cell (number: ', ftc(nftc), &
                         ' ) has no boundary faces. Not adding face'
                 elseif (size(tcf) > 1) then 
-                    ! Unexpected, may be an issue
-                    hasbndf2(i) = .false.
-                    print *, 'ComputeGridData: flux tube: ', i, &
-                        ' is not closed but the ending cell (number: ', ftc(1), &
-                        ' ) has multiple boundary faces. Not adding face'
+                    ! Apply the same corner-face selection at the other end.
+                    refdx = v%x(f%vert(ftf(size(ftf)), 2)) - &
+                        v%x(f%vert(ftf(size(ftf)), 1))
+                    refdy = v%y(f%vert(ftf(size(ftf)), 2)) - &
+                        v%y(f%vert(ftf(size(ftf)), 1))
+                    refnorm = sqrt(refdx**2 + refdy**2)
+                    ibest = 0
+                    bestalignment = -1.0_R8
+                    do j = 1, size(tcf)
+                        canddx = v%x(f%vert(tcf(j), 2)) - v%x(f%vert(tcf(j), 1))
+                        canddy = v%y(f%vert(tcf(j), 2)) - v%y(f%vert(tcf(j), 1))
+                        candnorm = sqrt(canddx**2 + canddy**2)
+                        if ((refnorm > 0.0_R8) .and. (candnorm > 0.0_R8)) then
+                            alignment = abs(refdx*canddx + refdy*canddy) / &
+                                (refnorm*candnorm)
+                            if (alignment > bestalignment) then
+                                bestalignment = alignment
+                                ibest = j
+                            end if
+                        end if
+                    end do
+                    if (ibest > 0) then
+                        ftf = [ftf, tcf(ibest)]
+                    else
+                        hasbndf2(i) = .false.
+                        print *, 'ComputeGridData: flux tube: ', i, &
+                            ' is not closed but the ending cell (number: ', ftc(nftc), &
+                            ' ) has only zero-length boundary faces. Not adding face'
+                    end if
                 end if 
             else 
                 ! Closed tube
@@ -16903,9 +16954,15 @@ module ggmod_gridgeneration2D
 
                 ! Get faces
                 tcf = GetCellFace(c, i)
-                tcf = pack(tcf, f%BF(tcf))
+                tcf = pack(tcf, f%BF(tcf) .and. (.not. (f%aligned(tcf) == 1)))
                 
                 ! Add
+                if (size(tcf) > 2) then 
+                    ! can happen in exceptional cases
+                    print *,'ComputeGridData: more than 2 boundary faces ' // & 
+                        'detected for single cell tube, taking first two for tube...'
+                    tcf = tcf(1:2)
+                end if 
                 fd%fluxtubefaces(nface+1:nface+2) = tcf 
                 fd%fluxtubefacesP(cc, 2) = 2
                 if (cc < fd%nFt) then 
@@ -17081,7 +17138,7 @@ module ggmod_gridgeneration2D
     end subroutine
 
     ! Compute topological data
-    subroutine ComputeTopologicalData(simgrid, topomesh)
+    subroutine ComputeTopologicalData(simgrid, topomesh, options)
 
         ! Description
         !============
@@ -17100,6 +17157,7 @@ module ggmod_gridgeneration2D
         ! Arguments
         type(GridUDT), intent(inout)            :: simgrid
         type(TopomeshUDT), intent(in)           :: topomesh
+        type(GGOptionsUDT), optional, intent(in) :: options
 
         ! Auxiliary
         integer(I8)                             :: tp, &
@@ -17119,6 +17177,17 @@ module ggmod_gridgeneration2D
         !===================
         ! Determine topological mesh type
         simgrid%data%topoflag = IdentifyTopologicalMeshType(topomesh)
+        if (present(options)) then
+            if (options%forceSOLPStopology) then
+                select case (options%SOLPStopology)
+                case ('general', 'General', 'GENERAL')
+                    if (simgrid%data%topoflag /= TMTopGeneral) then
+                        print *, 'Forcing general SOLPS topology...'
+                    end if
+                    simgrid%data%topoflag = TMTopGeneral
+                end select
+            end if
+        end if
 
         ! Basic X-, O-, S-, T-point data
         simgrid%data%xpointID = topomesh%GetXPointIDs()
@@ -17524,7 +17593,12 @@ module ggmod_gridgeneration2D
         ! effects will fail to identify the void boundaries). This is 
         ! why we loop over topological mesh boundaries that are vessel 
         ! boundaries and check for each face on those boundaries how 
-        ! many vessel structures it covers. If there are multiple, the
+        ! many vessel structures it covers. If there are multiple, we
+        ! first check if there are labels in common between the start 
+        ! and end vertex (and which are non-zero). If so, the common 
+        ! label is taken (this should prevent negative labels for faces
+        ! that are actually fully coincident with a structure with 
+        ! non-negative label). Otherwise, the
         ! smallest structure number is taken - this ensures that void
         ! boundaries are always covered by at least one grid face, 
         ! leading to expected behavior. 
@@ -17554,7 +17628,7 @@ module ggmod_gridgeneration2D
             allsepIDs, tfv, tfsepv, allTPlabels, uvesstructlabels, &
             reslabels, facelabelsGG, facelabelsGD, allstructurelabels, &
             uallstructurelabels, vesselfID, flabels, templabels, &
-            tempf, fclbllist, strIDlist, vesselfaceID
+            tempf, fclbllist, strIDlist, vesselfaceID, commonlabels
         integer(I8), allocatable                    :: edges(:, :), &
             vesstructlabels(:, :), linelabels(:, :), vertlabels(:, :)
         logical, allocatable, dimension(:)          :: &
@@ -17866,22 +17940,47 @@ module ggmod_gridgeneration2D
                     do j = 1, size(tempf)
                         ! Add labels on vertices
                         templabels = [vertlabels(j, :), vertlabels(j+1, :)]
-                        
-                        ! Loop over all labels of points in between 
-                        pointstart = findloc(srfline%dlcv(j) < srfline%dllc, &
-                            .false., 1, back=.true.)+1
-                        pointend = findloc(srfline%dlcv(j+1) >= srfline%dllc, &
-                            .false., 1, back=.false.)-1
 
-                        ! Add labels
-                        templabels = [templabels, linelabels(pointstart:pointend, 1), &
-                            linelabels(pointstart:pointend, 2)]
+                        ! Check for common non-zero labels
+                        commonlabels = GetCommonElements(&
+                            vertlabels(j, :), vertlabels(j+1, :))
+                        commonlabels = pack(commonlabels, commonlabels /= 0)
 
-                        ! Remove zeros
-                        templabels = pack(templabels, templabels /= 0)
+                        if (size(commonlabels) ==  0) then 
+                            
+                            ! Loop over all labels of points in between 
+                            pointstart = findloc(srfline%dlcv(j) < srfline%dllc, &
+                                .false., 1, back=.true.)+1
+                            pointend = findloc(srfline%dlcv(j+1) >= srfline%dllc, &
+                                .false., 1, back=.false.)-1
+                            if (pointend == -1) pointend = size(srfline%dllc)
 
-                        ! Take minimal value
-                        flabels(tempf(j)) = minval(templabels)
+                            ! Add labels
+                            templabels = [templabels, linelabels(pointstart:pointend, 1), &
+                                linelabels(pointstart:pointend, 2)]
+
+                            ! Remove zeros
+                            templabels = pack(templabels, templabels /= 0)
+
+                            ! Take minimal value
+                            flabels(tempf(j)) = minval(templabels)
+
+                            ! Print out
+                            !print *, 'face: ', tempf(j), 'vertices:', simgrid%face%vert(tempf(j), :)
+                            !print *, 'found face labels: ', templabels 
+                            !print *, 'chosen label: ', flabels(tempf(j))
+
+                        elseif (size(commonlabels) == 1) then 
+                            ! Found common label, take that one
+                            flabels(tempf(j)) = commonlabels(1)
+                        else 
+                            ! More than one common label, unexpected?
+                            flabels(tempf(j)) = commonlabels(1)
+                            print *, 'face: ', tempf(j), 'vertices:', simgrid%face%vert(tempf(j), :)
+                            print *, 'found common labels: ', commonlabels 
+                            print *, 'chosen label: ', flabels(tempf(j))
+                        end if 
+
 
                     end do 
 
@@ -17915,22 +18014,47 @@ module ggmod_gridgeneration2D
                     do j = 1, size(tempf)
                         ! Add labels on vertices
                         templabels = [vertlabels(j, :), vertlabels(j+1, :)]
-                        
-                        ! Loop over all labels of points in between 
-                        pointstart = findloc(erfline%dlcv(j) < erfline%dllc, &
-                            .false., 1, back=.true.)+1
-                        pointend = findloc(erfline%dlcv(j+1) >= erfline%dllc, &
-                            .false., 1, back=.false.)-1
 
-                        ! Add labels
-                        templabels = [templabels, linelabels(pointstart:pointend, 1), &
-                            linelabels(pointstart:pointend, 2)]
+                        ! Check for common non-zero labels
+                        commonlabels = GetCommonElements(&
+                            vertlabels(j, :), vertlabels(j+1, :))
+                        commonlabels = pack(commonlabels, commonlabels /= 0)
 
-                        ! Remove zeros
-                        templabels = pack(templabels, templabels /= 0)
+                        if (size(commonlabels) ==  0) then 
+                            
+                            ! Loop over all labels of points in between 
+                            pointstart = findloc(erfline%dlcv(j) < erfline%dllc, &
+                                .false., 1, back=.true.)+1
+                            pointend = findloc(erfline%dlcv(j+1) >= erfline%dllc, &
+                                .false., 1, back=.false.)-1
+                            if (pointend == -1) pointend = size(erfline%dllc)
 
-                        ! Take minimal value
-                        flabels(tempf(j)) = minval(templabels)
+
+                            ! Add labels
+                            templabels = [templabels, linelabels(pointstart:pointend, 1), &
+                                linelabels(pointstart:pointend, 2)]
+
+                            ! Remove zeros
+                            templabels = pack(templabels, templabels /= 0)
+
+                            ! Take minimal value
+                            flabels(tempf(j)) = minval(templabels)
+
+                            ! Print out
+                            !print *, 'face: ', tempf(j), 'vertices:', simgrid%face%vert(tempf(j), :)
+                            !print *, 'found face labels: ', templabels 
+                            !print *, 'chosen label: ', flabels(tempf(j))
+
+                        elseif (size(commonlabels) == 1) then 
+                            ! Found common label, take that one
+                            flabels(tempf(j)) = commonlabels(1)
+                        else 
+                            ! More than one common label, unexpected?
+                            flabels(tempf(j)) = commonlabels(1)
+                            print *, 'face: ', tempf(j), 'vertices:', simgrid%face%vert(tempf(j), :)
+                            print *, 'found common labels: ', commonlabels 
+                            print *, 'chosen label: ', flabels(tempf(j))
+                        end if 
 
                     end do 
 
@@ -17967,23 +18091,47 @@ module ggmod_gridgeneration2D
                         do j = 1, size(tempf)
                             ! Add labels on vertices
                             templabels = [vertlabels(j, :), vertlabels(j+1, :)]
-                            
-                            ! Loop over all labels of points in between 
-                            pointstart = findloc(thisline%dlcv(j) < thisline%dllc, &
-                                .false., 1, back=.true.)+1
-                            pointend = findloc(thisline%dlcv(j+1) >= thisline%dllc, &
-                                .false., 1, back=.false.)-1
 
-                            ! Add labels
-                            templabels = [templabels, linelabels(pointstart:pointend, 1), &
-                                linelabels(pointstart:pointend, 2)]
+                            ! Check for common non-zero labels
+                            commonlabels = GetCommonElements(&
+                                vertlabels(j, :), vertlabels(j+1, :))
+                            commonlabels = pack(commonlabels, commonlabels /= 0)
 
-                            ! Remove zeros
-                            templabels = pack(templabels, templabels /= 0)
+                            if (size(commonlabels) ==  0) then 
+                                
+                                ! Loop over all labels of points in between 
+                                pointstart = findloc(thisline%dlcv(j) < thisline%dllc, &
+                                    .false., 1, back=.true.)+1
+                                pointend = findloc(thisline%dlcv(j+1) >= thisline%dllc, &
+                                    .false., 1, back=.false.)-1
+                                if (pointend == -1) pointend = size(thisline%dllc)
 
-                            ! Take minimal value
-                            flabels(tempf(j)) = minval(templabels)
 
+                                ! Add labels
+                                templabels = [templabels, linelabels(pointstart:pointend, 1), &
+                                    linelabels(pointstart:pointend, 2)]
+
+                                ! Remove zeros
+                                templabels = pack(templabels, templabels /= 0)
+
+                                ! Take minimal value
+                                flabels(tempf(j)) = minval(templabels)
+
+                                ! Print out
+                                !print *, 'face: ', tempf(j), 'vertices:', simgrid%face%vert(tempf(j), :)
+                                !print *, 'found face labels: ', templabels 
+                                !print *, 'chosen label: ', flabels(tempf(j))
+
+                            elseif (size(commonlabels) == 1) then 
+                                ! Found common label, take that one
+                                flabels(tempf(j)) = commonlabels(1)
+                            else 
+                                ! More than one common label, unexpected?
+                                flabels(tempf(j)) = commonlabels(1)
+                                print *, 'face: ', tempf(j), 'vertices:', simgrid%face%vert(tempf(j), :)
+                                print *, 'found common labels: ', commonlabels 
+                                print *, 'chosen label: ', flabels(tempf(j))
+                            end if 
                         end do 
 
                         ! Housekeeping
@@ -18021,24 +18169,48 @@ module ggmod_gridgeneration2D
                         do j = 1, size(tempf)
                             ! Add labels on vertices
                             templabels = [vertlabels(j, :), vertlabels(j+1, :)]
-                            
-                            ! Loop over all labels of points in between 
-                            pointstart = findloc(thisline%dlcv(j) < thisline%dllc, &
-                                .false., 1, back=.true.)+1
-                            pointend = findloc(thisline%dlcv(j+1) >= thisline%dllc, &
-                                .false., 1, back=.false.)-1
 
-                            ! Add labels
-                            templabels = [templabels, linelabels(pointstart:pointend, 1), &
-                                linelabels(pointstart:pointend, 2)]
+                            ! Check for common non-zero labels
+                            commonlabels = GetCommonElements(&
+                                vertlabels(j, :), vertlabels(j+1, :))
+                            commonlabels = pack(commonlabels, commonlabels /= 0)
 
-                            ! Remove zeros
-                            templabels = pack(templabels, templabels /= 0)
+                            if (size(commonlabels) ==  0) then 
+                                
+                                ! Loop over all labels of points in between 
+                                pointstart = findloc(thisline%dlcv(j) < thisline%dllc, &
+                                    .false., 1, back=.true.)+1
+                                pointend = findloc(thisline%dlcv(j+1) >= thisline%dllc, &
+                                    .false., 1, back=.false.)-1
+                                if (pointend == -1) pointend = size(thisline%dllc)
 
-                            ! Take minimal value
-                            flabels(tempf(j)) = minval(templabels)
 
-                        end do 
+                                ! Add labels
+                                templabels = [templabels, linelabels(pointstart:pointend, 1), &
+                                    linelabels(pointstart:pointend, 2)]
+
+                                ! Remove zeros
+                                templabels = pack(templabels, templabels /= 0)
+
+                                ! Take minimal value
+                                flabels(tempf(j)) = minval(templabels)
+
+                                ! Print out
+                                !print *, 'face: ', tempf(j), 'vertices:', simgrid%face%vert(tempf(j), :)
+                                !print *, 'found face labels: ', templabels 
+                                !print *, 'chosen label: ', flabels(tempf(j))
+
+                            elseif (size(commonlabels) == 1) then 
+                                ! Found common label, take that one
+                                flabels(tempf(j)) = commonlabels(1)
+                            else 
+                                ! More than one common label, unexpected?
+                                flabels(tempf(j)) = commonlabels(1)
+                                print *, 'face: ', tempf(j), 'vertices:', simgrid%face%vert(tempf(j), :)
+                                print *, 'found common labels: ', commonlabels 
+                                print *, 'chosen label: ', flabels(tempf(j))
+                            end if 
+                        end do
 
                         ! Housekeeping
                         deallocate(tempf)
@@ -18292,6 +18464,10 @@ module ggmod_gridgeneration2D
         !   boundaries next to them, (non-target) values elsewhere (0 in domain)
         ! - Assumed only one vessel polygon 
         ! - cvReg: everywhere equal to 1
+        !
+        ! Limiter:
+        ! - fcReg: same open-boundary remapping as linear
+        ! - cvReg: core cells map to 1, all non-core cells map to 2
 
         ! Single x: 
         ! - fcReg: 1, 4 for two targets, random (non-target) values elsewhere (0 in domain)
@@ -18345,6 +18521,8 @@ module ggmod_gridgeneration2D
         ! Print
         if (TMTop == TMTopL) then 
             print *, 'Identified a linear topology'
+        elseif (TMTop == TMTopLM) then
+            print *, 'Identified a limiter topology'
         elseif (TMTop == TMTopSN) then
             print *, 'Identified a single null topology'
         elseif (TMTop == TMTopDN) then 
@@ -18360,12 +18538,26 @@ module ggmod_gridgeneration2D
             ! Check which one to use
             select case (options%SOLPStopology)
 
+            case ('general', 'General', 'GENERAL')
+
+                if (TMTop /= TMTopGeneral) then
+                    print *, 'attempting to force general topology...'
+                    TMTop = TMTopGeneral
+                end if
+
             case ('linear', 'L', 'l')
 
                 if (TMTop /= TMTopL) then 
                     print *, 'attempting to force linear topology...'
                     TMTop = TMTopL
                 end if 
+
+            case ('limiter', 'Limiter', 'LM', 'lm')
+
+                if (TMTop /= TMTopLM) then
+                    print *, 'attempting to force limiter topology...'
+                    TMTop = TMTopLM
+                end if
 
             case ('single_null', 'SN', 'sn')
 
@@ -18387,6 +18579,7 @@ module ggmod_gridgeneration2D
 
             end select
         end if 
+        simgrid%data%topoflag = TMTop
 
         ! Remap cvReg
         !============
@@ -18396,6 +18589,17 @@ module ggmod_gridgeneration2D
 
             ! Simply one everywhere
             simgrid%cell%reg = 1
+
+        case (TMTopLM)
+
+            ! Preserve the SOLPS core region and collapse every non-core
+            ! region to a single SOL region. B2.5 identifies limiter
+            ! geometry from two cell regions.
+            where (mod(simgrid%cell%reg - SOLPScoreregID, SOLPScoreregIDincr) == 0)
+                simgrid%cell%reg = 1
+            elsewhere
+                simgrid%cell%reg = 2
+            end where
 
         case default 
 
@@ -18410,7 +18614,7 @@ module ggmod_gridgeneration2D
         ! Remap for each case
         select case (TMTop)
 
-        case (TMTopL)
+        case (TMTopL, TMTopLM)
 
             ! Select an open topomesh tube
             tubeID = 1
@@ -18873,9 +19077,21 @@ module ggmod_gridgeneration2D
         ! based on which one can determine which edges may be refined
         ! and which not. 
 
+        ! Note: the resulting polygon set may self-intersect. In order
+        ! to mitigate this, void vertices may be moved to the exterior.
+        ! This may result, depending on local grid resolution, in a 
+        ! different geometry and consequently different results. We save
+        ! the original void polygon in case the user wishes to resolve
+        ! this manually. The reason we move vertices, is because deleting
+        ! them would result in a 'gap' when mapping vertices back to 
+        ! void elements in the original geometry. This may be an issue
+        ! in a later stage when using the void polygon for preprocessing
+        ! etc. Of course, the final geometry and hence simulation setup
+        ! will also slightly change...
+
         ! Algorithm
         !==========
-        ! 1)    Determine the topomesh vertices that are both on an aligned and vessel
+        ! 1)    Determine the vertices that are both on an aligned and vessel
         !       boundary (these form the 'corners' of the domain)
         ! 2)    Determine on which vessel edges these vertices lie and 
         !       split these edges
@@ -18888,12 +19104,23 @@ module ggmod_gridgeneration2D
         !       edges are found, we refine the original polygon by 
         !       dividing each edge in two. 
         ! 5)    Build the void polygon set
+        ! 6)    Check for self-intersections. If they are present:
+        !   6.1)    Save the original polygon and issue a message
+        !   6.2)    Check for each polygon where self-intersections
+        !           occur.
+        !   6.3)    Move any vertices that lie inside the grid to the
+        !           first exterior edge
+        !   6.4)    Retry the polygon set orientation
 
         ! Note: to use the polygon set constructor, we need to keep 
         ! track of the edge vertices. Since we mix both vessel and grid
         ! vertices, we need to ensure proper numbering! Here, we append
         ! the vessel polygon vertices to the grid vertices, so the local
         ! vessel polygon vertex IDs need to be updated by adding grid%vert%ntot
+
+        ! Note: the removal of self intersections is not straightforward 
+        ! and may in several cases still fail. Messages for this will
+        ! be shown
 
         ! Modules
         !========
@@ -18911,19 +19138,22 @@ module ggmod_gridgeneration2D
 
         ! Auxiliary
         integer(I8)                                 :: tedgeID, &
-            temploc, tempfID, pointstart, pointend, flag
+            temploc, tempfID, pointstart, pointend, flag, tv1, &
+            tv2, gridedge, voidedge, tv
         integer(I8), allocatable, dimension(:)      :: edgeID, vertID, &
             splitvertID, uedgeID, sortind, allvert, &
             voidedgevID1, voidedgevID2, vesseledgeID1, vesseledgeID2, &
-            tempf, bndfaces
+            tempf, bndfaces, labelsv1, labelsv2, labelse, s1, s2, &
+            movevert, sortindex, fwvert, bwvert
         integer(I8), allocatable, dimension(:, :)   :: labels, &
-            voidedgevID
+            voidedgevID, voidlabels, templabels
         logical, allocatable, dimension(:)          :: isalbndface, &
             isvesselface, isalignedvert, isvesselvert, &
             istp, isvoidedge, issplitvesseledge, allistp, &
-            issplitvert, includepoints
+            issplitvert, includepoints, isgridvertex, isgridedge
+        real(R8)                                    :: dx, dy 
         real(R8), allocatable, dimension(:)         :: alldist, &
-            tempdlcv
+            tempdlcv, x, y, dxv, dyv, distr, xnew, ynew
         type(PolygonSetUDT)                         :: tempvoidps
         type(PolygonLevelsetFunction2DClosedExactUDT)   :: tempvoidplf
         type(GGTMFieldlineDataUDT)                  :: templine, origline
@@ -18938,6 +19168,7 @@ module ggmod_gridgeneration2D
             celldata    => ggtmdata%cell,   &
             facedata    => ggtmdata%face,   &
             plfv    => vessel%exactplfvessel_noref,   & ! make sure we use the original polygon edges!
+            plfel   => vessel%plfelements,      &
             vert    => simgrid%vert,            &
             face    => simgrid%face             &         
             )
@@ -18984,7 +19215,7 @@ module ggmod_gridgeneration2D
         !===================
         ! Determine grid vertex IDs that may lead to a split:
         ! - vertices that are part of both a vessel and aligned boundary face
-        ! - vertices that are type 2 tangency points 
+        ! - vertices that are type 2 tangency points and lie on an actual structure (not void interface)
         allocate(isalignedvert(vert%ntot), isvesselvert(vert%ntot))
         isalignedvert = .false. 
         isvesselvert = .false.
@@ -18998,12 +19229,12 @@ module ggmod_gridgeneration2D
         end do  
         istp = topomesh%vert%type == TMvertextp2ID
         call Unique([pack([(k, k = 1, vert%ntot)], isalignedvert .and. isvesselvert), &
-            pack([(k, k = 1, topomesh%vert%ntot)], istp)], splitvertID)
+            pack([(k, k = 1, topomesh%vert%ntot)], istp .and. isvesselvert(1:topomesh%vert%ntot))], splitvertID)
         allocate(issplitvert(topomesh%vert%ntot))
         issplitvert = .false. 
         where (splitvertID <= topomesh%vert%ntot) issplitvert(splitvertID) = .true. 
 
-        ! Mark tangency points for later
+        ! Mark tangency points for later - here: all tangency points are taken!
         deallocate(istp) 
         allocate(istp(size(splitvertID)))
         istp = .false. 
@@ -19168,10 +19399,16 @@ module ggmod_gridgeneration2D
                     end if 
 
                     ! Loop over all labels of points in between 
-                    pointstart = findloc(srfline%dlcv(j) < templine%dlcv, &
+                    pointstart = findloc(srfline%dlcv(j) <= templine%dlcv, &
                         .false., 1, back=.true.)+1
                     pointend = findloc(srfline%dlcv(j+1) >= templine%dlcv, &
                         .false., 1, back=.false.)-1
+
+                    ! Hedge for end point
+                    if (pointend == -1) then 
+                        ! last point
+                        pointend = size(templine%dlcv)
+                    end if 
 
                     ! Mark for removal
                     includepoints(pointstart:pointend) = .false. 
@@ -19275,10 +19512,16 @@ module ggmod_gridgeneration2D
                     end if 
 
                     ! Loop over all labels of points in between 
-                    pointstart = findloc(erfline%dlcv(j) < templine%dlcv, &
+                    pointstart = findloc(erfline%dlcv(j) <= templine%dlcv, &
                         .false., 1, back=.true.)+1
                     pointend = findloc(erfline%dlcv(j+1) >= templine%dlcv, &
                         .false., 1, back=.false.)-1
+
+                    ! Hedge for end point
+                    if (pointend == -1) then 
+                        ! last point
+                        pointend = size(templine%dlcv)
+                    end if 
 
                     ! Mark for removal
                     includepoints(pointstart:pointend) = .false. 
@@ -19385,10 +19628,16 @@ module ggmod_gridgeneration2D
                         end if 
 
                         ! Loop over all labels of points in between 
-                        pointstart = findloc(origline%dlcv(j) < templine%dlcv, &
+                        pointstart = findloc(origline%dlcv(j) <= templine%dlcv, &
                             .false., 1, back=.true.)+1
                         pointend = findloc(origline%dlcv(j+1) >= templine%dlcv, &
                             .false., 1, back=.false.)-1
+
+                        ! Hedge for end point
+                        if (pointend == -1) then 
+                            ! last point
+                            pointend = size(templine%dlcv)
+                        end if 
 
                         ! Mark for removal
                         includepoints(pointstart:pointend) = .false. 
@@ -19436,20 +19685,306 @@ module ggmod_gridgeneration2D
         allocate(voidedgevID(size(voidedgevID1), 2))
         voidedgevID(:, 1) = voidedgevID1
         voidedgevID(:, 2) = voidedgevID2 
-        call voidps%Construct(voidedgevID, [vert%x, plfv%xp], [vert%y, plfv%yp])
+
+        ! Determine the additional labels for each void polygon vertex:
+        ! - label(:, 1)     : 1 if it is a grid 'corner' vertex, otherwise 0
+        ! - label(:, 2,3)   : element IDs if they were present in the 
+        !       original polygon labels (label(:, 5,6) there), otherwise
+        !       zero. These element IDs may map back to some original
+        !       geometry description (e.g. in DivGeo)
+        ! - label(:, 4)     : the vertex ID as present in the original
+        !       geometry description (will not necessarily go from 1
+        !       to number of vertices!), zero if it is a grid vertex
+        ! These labels will be added in the void polygon on positions 
+        ! 2, 3, 4, 5 eventually (1 holds the original vertex ID if it is 
+        ! a grid vertex, non-grid vertices temporarily hold their ID)
+        ! Note: if no labels are given, elements etc are not written out
+
+
+        allocate(voidlabels(vert%ntot+size(plfv%xp), 4))
+        voidlabels = 0
+        call plfel%ps%GetLabels(templabels)
+        if (all(templabels == 0)) then 
+            print *, 'ComputeVoidRegionPolygonSet: all element labels ' // & 
+                'are zero. This is expected when starting from structure.dat ' // &
+                'files - the polygon cannot be mapped to elements then.'
+        else
+            call plfel%EvaluateLabel([vert%x, plfv%xp], [vert%y, plfv%yp], &
+                templabels, edgeIDopt=edgeID, vertIDopt=vertID) ! in element plf, only three labels present, no vertex ID - to be added later
+            do i = 2, 3
+                voidlabels(:, i) = templabels(:, i)
+            end do 
+
+            ! Adjust when vertices lie on an edge
+            do i = 1, vert%ntot 
+                if (edgeID(i) /= 0) then 
+                    ! Check labels 2 and 3 of the vertices of the edge - these
+                    ! should give the element ID
+                    tv1 = plfel%vp1(edgeID(i))
+                    tv2 = plfel%vp2(edgeID(i))
+                    labelsv1 = plfel%vertlabel(tv1, 2:3)
+                    labelsv2 = plfel%vertlabel(tv2, 2:3)
+
+                    ! Get common, non-zero labels
+                    labelse = GetCommonElements(labelsv1, labelsv2)
+                    labelse = pack(labelse, labelse /= 0)
+
+                    ! Check
+                    if (all(labelsv1 == 0) .and. all(labelsv2 == 0)) then 
+                        ! Probably no elID given, just set to zero 
+                        voidlabels(i, 2) = 0
+                        voidlabels(i, 3) = 0
+                        voidlabels(i, 4) = 0
+                    elseif ((size(labelse) == 0) .or. (size(labelse) >= 2)) then 
+                        ! Weird - there should be elements
+                        call gdErrorHandler('ComputeVoidRegionPolygonSet: ' // & 
+                            'could not determine void label of grid vertex')
+                    else
+                        ! Vertex lies on this edge only
+                        voidlabels(i, 2) = labelse(1)
+                        voidlabels(i, 3) = 0
+                        voidlabels(i, 4) = 0
+                    end if
+                elseif (vertID(i) /= 0) then 
+                    ! Voidlabels already correctly set, normally speaking
+                    voidlabels(i, 4) = 0 ! Still zero, because grid vertex
+                end if
+            end do
+
+            ! Set labels of non-grid vertices
+            do i = vert%ntot+1, size(templabels, 1)
+                if (vertID(i) /= 0) then 
+                    ! Should be accurate
+                    voidlabels(i, 4) = vertID(i)
+                elseif (edgeID(i) /= 0) then 
+                    ! This shouldn't happen, throw warning (grid is still
+                    ! usable, void polygon perhaps after tuning)
+                    print *, 'WARNING: ComputeVoidRegionPolygonSet: ' // &
+                        'void vertex could not be found, resulting void ' // &
+                        'polygon may not be determined correctly!'
+                else
+                    ! Shouldn't happen
+                    call gdErrorHandler('ComputeVoidRegionPolygonSet: ' // & 
+                        'point lies neither on an edge or vertex of the ' // & 
+                        'polygon, this is likely a bug')
+                end if 
+            end do 
+
+            ! Set 'corner' vertices
+            voidlabels(splitvertID, 1) = 1
+        end if 
+
+        ! Construct the void polygon set
+        call voidps%Construct(voidedgevID, [vert%x, plfv%xp], [vert%y, plfv%yp], &
+            voidlabels)
 
         ! Orient (only if polygon present)
         if (voidps%np > 0) then 
             call voidps%OrientNestedClosedPolygons(flag)
-            if (flag /= 0) then 
+            if (flag /= 0 .and. flag /= 5) then 
                 print *, 'warning: void region polygons could not be oriented, ' // & 
                     'output may be unexpected!'
+            elseif (flag == 5) then 
+                ! self-intersections, print message
+                print *, 'ComputeVoidRegionPolygonSet: initial void ' // & 
+                    'polygon set is self-intersecting. Attempting to ' // & 
+                    'remove self-intersections by moving grid vertices. ' // & 
+                    'The original void polygon set is stored in ' // &
+                    '"voidpolygon_selfintersecting.dat" and "fort_goat_intersecting.78"'
+
+                ! Write original set
+                call voidps%WriteData('voidpolygon_selfintersecting')
+                call WriteVoidRegionFileGoat(voidps, simgrid, 'fort_goat_intersecting.78')
             end if 
         else
+            ! Just return
             print *, 'ComputeVoidRegionPolygonSet: no void polygons detected'
+            return 
         end if
 
-        ! Flip
+        ! Check for self-intersections
+        !=============================
+        if (flag == 5) then 
+            ! Loop over all polygons
+            do i = 1, voidps%np 
+                ! Associate for ease
+                associate(pol => voidps%polygons(i))
+
+                ! Hedge for open polygons
+                if (.not. pol%isclosed) then 
+                    print *, 'ComputeVoidRegionPolygonSet: open polygon ' // & 
+                        'detected, polygonset cannot be closed'
+                    cycle 
+                end if
+
+                ! Compute self-intersections
+                call pol%SelfIntersections(x, y, s1, s2)
+
+                ! Skip if no intersections present
+                if (size(x) == 0) then 
+                    cycle 
+                end if                
+                
+                ! Sort the intersections
+                allocate(sortindex(size(s1)))
+                call Sort(s1, ind=sortindex, ascend=.true.)
+                s2 = s2(sortindex)
+                x = x(sortindex)
+                y = y(sortindex)
+                deallocate(sortindex)
+
+                ! Determine, based on labels, which vertices are grid
+                ! vertices and which ones are  void vertices
+                isgridvertex = pol%labels(pol%vert, 1) <= simgrid%vert%ntot 
+                isgridedge = isgridvertex(1:pol%ne) .and. isgridvertex(2:pol%ne+1)
+                isvoidedge = .not. (isgridvertex(1:pol%ne) .or. isgridvertex(2:pol%ne+1))
+
+                ! Checks
+                if (any(isgridedge(s1) .and. isgridedge(s2))) then 
+                    ! Grid intersects itself, self-intersections will always be present
+                    print *, 'ComputeVoidRegionPolygonSet: appears to ' // & 
+                        'have self-intersections at the boundary, cannot ' // & 
+                        'ensure non-intersecting void polygon'
+                    
+                    ! Skip this polygon
+                    cycle 
+                end if 
+                if (any(isvoidedge(s1) .and. isvoidedge(s2))) then 
+                    ! Void polygon intersects itself in void edges - should have actually been checked before
+                    print *, 'ComputeVoidRegionPolygonSet: void polygon ' // &
+                        'appears to be self-intersecting in original void ' // & 
+                        'edges, check input of void elements'
+                    cycle 
+                end if 
+                if ((any(.not. isgridedge(s1) .and. .not. isvoidedge(s1))) .or. &
+                    (any(.not. isgridedge(s2) .and. .not. isvoidedge(s2)))) then 
+                    ! Some edges were not classified as void or grid edges
+                    print *, 'ComputeVoidRegionPolygonSet: some edges are neither ' // &
+                        'a void edge or a grid edge. This may indicate that ' // & 
+                        'the intersection happens in a void polygon vertex, ' // &
+                        'which is currently not yet supported. '
+                    cycle 
+                end if 
+                if (any(s1(1:size(s1)-1) - s1(2:size(s1)) == 0)) then 
+                    ! Multiple intersections in a single edge, not yet supported
+                    print *, 'ComputeVoidRegionPolygonSet: multiple ' // &
+                        'intersections in a single edge detected, ' // & 
+                        'not yet supported'
+                    cycle 
+                end if 
+
+                ! Loop over all intersections
+                do j = 1, size(s1)
+                    ! Check which edge is the grid edge and which one
+                    ! is the void edge
+                    if (isgridedge(s1(j)) .and. isvoidedge(s2(j))) then 
+                        gridedge = s1(j) 
+                        voidedge = s2(j) 
+                    else  ! Exception cases should've been caught beforehand
+                        gridedge = s2(j)
+                        voidedge = s1(j) 
+                    end if 
+
+                    ! Determine the vertices that lie in between these edges
+                    ! by determining which void polygon piece is intersected
+                    ! by the grid edge
+                    allocate(fwvert(0), bwvert(0))
+                    k = voidedge+1 ! to  include voidedge
+                    do while (.true.) ! backward check
+                        ! Update counter
+                        k = k-1
+                        if (k == 0) then 
+                            k = size(pol%vert)-1 ! closed polygon, so skip first vertex
+                        end if 
+
+                        ! Prepend the vertex
+                        fwvert = [k, fwvert]
+
+                        ! Check
+                        if (isgridvertex(k)) then ! first grid vertex is included for checks later
+                            ! Exit
+                            exit
+                        elseif (k == voidedge+1) then 
+                            ! Weird
+                            call gdErrorHandler('did not find any grid edges, this is a bug')
+                        end if
+                    end do 
+                    k = voidedge ! to include voidedge +1
+                    do while (.true.) ! forward check
+                        ! Update counter
+                        k = k+1
+                        if (k >= size(pol%vert)) then 
+                            k = 1 
+                        end if 
+
+                        ! Prepend the vertex
+                        bwvert = [k, bwvert]
+
+                        ! Check
+                        if (isgridvertex(k)) then 
+                            exit
+                        elseif (k == voidedge) then 
+                            ! Weird
+                            call gdErrorHandler('did not find any grid edges, this is a bug')
+                        end if
+                    end do 
+
+                    ! Determine which ones to move
+                    if (any(fwvert(1) == [gridedge, gridedge+1])) then 
+                        movevert = fwvert(2:)
+                        tv = voidedge+1
+                    elseif (any(bwvert(1)== [gridedge, gridedge+1])) then 
+                        movevert = bwvert(2:)
+                        tv = voidedge
+                    else
+                        ! Weird
+                        print *, 'ComputeVoidRegionPolygonSet: could ' // & 
+                            'not determine which vertices to move'
+
+                        ! Skip this one
+                        cycle
+                    end if 
+
+                    ! Housekeeping
+                    deallocate(fwvert, bwvert)
+
+                    ! Determine interval on which to distribute the vertices
+                    dx = x(j) - pol%x(pol%vert(tv))
+                    dy = y(j) - pol%y(pol%vert(tv))
+
+                    ! Distribute
+                    distr = real([(k, k = 0, size(movevert)+1)], kind=R8)/real(size(movevert)+1, kind=R8)
+                    dxv = dx*distr(2:size(movevert)+1)
+                    dyv = dy*distr(2:size(movevert)+1)
+
+                    ! Update polygon
+                    xnew = pol%x 
+                    ynew = pol%y
+                    xnew(pol%vert(movevert)) = pol%x(tv) + dxv
+                    ynew(pol%vert(movevert)) = pol%y(tv) + dyv 
+                    call pol%UpdateCoordinates(xnew, ynew)
+
+                end do 
+                    
+                end associate
+            end do 
+
+            ! Reattempt to orient the polygon
+            call voidps%OrientNestedClosedPolygons(flag)
+            if (flag /= 0 ) then 
+                print *, 'ComputeVoidRegionPolygonSet: void polygons ' // & 
+                    'could not be adjusted after attempt to remove ' // & 
+                    'self-intersections...'
+            else
+                print *, 'ComputeVoidRegionPolygonSet: void polygon ' // &
+                    'vertices have been moved to avoid self-intersections. ' // &
+                    'Orientation of void polygons was succesful'
+            end if 
+        end if 
+
+
+        ! Flip - need CCW orientation for SOLPS, but the orientation 
+        ! routine provides CW orientation
         do i = 1, voidps%np 
             call voidps%polygons(i)%flip()
         end do 
@@ -19476,7 +20011,7 @@ module ggmod_gridgeneration2D
         ! 0.0
         ! 
         ! [# polygon vertices]
-        ! [x, y, isvesselvertex]
+        ! [x, y, dosplit]
         ! 
         ! Note: coordinate units are in cm!
 
@@ -19492,7 +20027,7 @@ module ggmod_gridgeneration2D
         character(*), intent(in)                :: filename 
 
         ! Auxiliary
-        integer(I8)                             :: isvesselvertex, fu
+        integer(I8)                             :: dosplit, fu
         character(:), allocatable               :: fmt
 
         ! Loop
@@ -19538,16 +20073,16 @@ module ggmod_gridgeneration2D
             ! Points (in cm!)
             fmt = '('//Rfm//','//spacefm//','//Rfm//','//spacefm//','//Ifm//')'
             do j = 1, size(pol(i)%vert)
-                ! Check if vertex is vessel vertex
-                if (pol(i)%labels(pol(i)%vert(j), 1) > grid%vert%ntot) then 
-                    isvesselvertex = 1
+                ! Check if vertex is vessel vertex 
+                if ((pol(i)%labels(pol(i)%vert(j), 1) > grid%vert%ntot)) then 
+                    dosplit = 1
                 else
-                    isvesselvertex = 0
+                    dosplit = 0
                 end if 
 
                 ! Write
                 write(fu, fmt) pol(i)%x(pol(i)%vert(j))*100.0_R8, &
-                    pol(i)%y(pol(i)%vert(j))*100.0_R8, isvesselvertex
+                    pol(i)%y(pol(i)%vert(j))*100.0_R8, dosplit
             end do 
         end do 
 
@@ -19568,12 +20103,19 @@ module ggmod_gridgeneration2D
         ! should indicate whether it is a grid vertex (value smaller or
         ! equal to number of grid vertices) or a vessel vertex (value
         ! larger than number of grid vertices). The file format is 
-        ! the same as the fort.78 file format used in SOLPS (because 
-        ! this is also the only application of this routine):
+        ! similar to the fort.78 file format used in SOLPS (because 
+        ! this is also the only application of this routine), but
+        ! has some important differences:
         ! 0.0
         ! 
         ! [# polygon vertices]
-        ! [x, y, isvesselvertex, gridvertexID]
+        ! [x, y, dosplit, gridvertexID, elID1, elID2, vertexID]
+        ! 
+        ! Note that we also write out the grid vertex ID (if it is a
+        ! grid vertex, otherwise it is zero), the element(s) that the
+        ! vertex belongs to if it is not a grid vertex, and the vertex
+        ! ID of that vertex in the original geometry description (zero
+        ! if it is a grid vertex)
         ! 
         ! Note: coordinate units are in cm! If the vertex is not a grid
         ! vertex, the ID will be zero. 
@@ -19590,8 +20132,8 @@ module ggmod_gridgeneration2D
         character(*), intent(in)                :: filename 
 
         ! Auxiliary
-        integer(I8)                             :: isvesselvertex, fu, &
-            gridvertexID
+        integer(I8)                             :: dosplit, fu, &
+            gridvertexID, elID1, elID2, vertID
         character(:), allocatable               :: fmt
 
         ! Loop
@@ -19635,20 +20177,28 @@ module ggmod_gridgeneration2D
             write(fu, fmt) size(pol(i)%vert)
 
             ! Points (in cm!)
-            fmt = '('//Rfm//','//spacefm//','//Rfm//','//spacefm//','//Ifm//','//spacefm//','//Ifm//')'
+            fmt = '('//Rfm//','//spacefm//','//Rfm//','//spacefm//','&
+                //Ifm//','//spacefm//','//Ifm//','//spacefm//',' &
+                //Ifm//','//spacefm//','//Ifm//','//spacefm//',' &
+                //Ifm//')'
             do j = 1, size(pol(i)%vert)
                 ! Check if vertex is vessel vertex
                 if (pol(i)%labels(pol(i)%vert(j), 1) > grid%vert%ntot) then 
-                    isvesselvertex  = 1
+                    dosplit  = 1
                     gridvertexID    = 0
+                    
                 else
-                    isvesselvertex  = 0
+                    dosplit = 0
                     gridvertexID    = pol(i)%labels(pol(i)%vert(j), 1)
                 end if 
+                elID1 = pol(i)%labels(pol(i)%vert(j), 3)
+                elID2 = pol(i)%labels(pol(i)%vert(j), 4)
+                vertID = pol(i)%labels(pol(i)%vert(j), 5)
 
                 ! Write
                 write(fu, fmt) pol(i)%x(pol(i)%vert(j))*100.0_R8, &
-                    pol(i)%y(pol(i)%vert(j))*100.0_R8, isvesselvertex, gridvertexID
+                    pol(i)%y(pol(i)%vert(j))*100.0_R8, dosplit, gridvertexID, &
+                        elID1, elID2, vertID
             end do 
         end do 
 
@@ -19675,7 +20225,7 @@ module ggmod_gridgeneration2D
         ! 0.0
         ! 
         ! [# polygon vertices]
-        ! [x, y, isvesselvertex, gridvertexID]
+        ! [x, y, iscornervertex, gridvertexID, elID1, elID2, vertID]
         ! 
         ! Note: coordinate units are in cm! If the vertex is not a grid
         ! vertex, the ID will be zero. 
@@ -19694,7 +20244,8 @@ module ggmod_gridgeneration2D
         character(:), allocatable               :: thisline
         integer(I8)                             :: fu, nv 
         integer                                 :: readstatus
-        integer(I8), allocatable, dimension(:)  :: tempvID, tempisvesselvertex
+        integer(I8), allocatable, dimension(:)  :: tempvID, tempdosplit, &
+            tempelID1, tempelID2, tempvertID
         integer(I8), allocatable, dimension(:, :)   :: templabels 
         logical                                 :: reachedeof 
         real(R8), allocatable, dimension(:)     :: tempx, tempy 
@@ -19734,24 +20285,35 @@ module ggmod_gridgeneration2D
             print *, nv 
 
             ! Initialize
-            allocate(tempx(nv), tempy(nv), tempisvesselvertex(nv), &
-                tempvID(nv), templabels(nv, 1))
+            allocate(tempx(nv), tempy(nv), tempdosplit(nv), &
+                tempvID(nv), tempelID1(nv), tempelID2(nv), &
+                tempvertID(nv), templabels(nv, 5))
 
             ! Read points
             do i = 1, nv
                 ! Read 
-                read(fu, *) tempx(i), tempy(i), tempisvesselvertex(i), tempvID(i)
+                read(fu, *) tempx(i), tempy(i), tempdosplit(i), &
+                    tempvID(i), tempelID1(i), tempelID2(i), &
+                    tempvertID(i) 
             end do 
 
-            ! Construct polygon (set labels as gridvertexID)
+            ! Reconstruct labels
+            templabels = 0
             templabels(:, 1) = tempvID 
+            where ((tempdosplit == 1) .and. (tempvID /= 0)) &
+                templabels(:, 2) = 1 ! only corner vertex if grid vertex and allowed to split
+            templabels(:, 3) = tempelID1
+            templabels(:, 4) = tempelID2
+            templabels(:, 5) = tempvertID
+
+            ! Construct polygon (set labels as gridvertexID)
             call temppol%Construct(tempx/100.0_R8, tempy/100.0_R8, templabels)
 
             ! Add
             pol = [pol, temppol]
 
             ! Housekeeping
-            deallocate(tempx, tempy, tempisvesselvertex, tempvID, templabels)
+            deallocate(tempx, tempy, tempdosplit, tempvID, templabels)
         end do 
 
         ! Construct void polygon set
@@ -20842,4 +21404,4 @@ module ggmod_gridgeneration2D
     end subroutine
 
 
-end module 
+end module
